@@ -1,0 +1,107 @@
+(function (root) {
+  var DATA = {
+    topics: {
+      wildlife: '野生动物',
+      nature: '自然与天气',
+      travel: '旅行与城市',
+      technology: '科技与发明',
+      feelings: '感受与性格'
+    },
+    words: [
+      { w: 'squirrel', zh: '松鼠', t: 'wildlife', e: '🐿️', syl: 'squir|rel' },
+      { w: 'owl', zh: '猫头鹰', t: 'wildlife', e: '🦉' },
+      { w: 'parrot', zh: '鹦鹉', t: 'wildlife', e: '🦜', syl: 'par|rot' },
+      { w: 'shark', zh: '鲨鱼', t: 'wildlife', e: '🦈' },
+      { w: 'peacock', zh: '孔雀', t: 'wildlife', e: '🦚', syl: 'pea|cock' },
+      { w: 'hedgehog', zh: '刺猬', t: 'wildlife', e: '🦔', syl: 'hedge|hog' },
+      { w: 'octopus', zh: '章鱼', t: 'wildlife', e: '🐙', syl: 'oc|to|pus' },
+      { w: 'dinosaur', zh: '恐龙', t: 'wildlife', e: '🦖', syl: 'di|no|saur' },
+      { w: 'chameleon', zh: '变色龙', t: 'wildlife', e: '🦎', syl: 'cha|me|le|on' },
+      { w: 'flamingo', zh: '火烈鸟', t: 'wildlife', e: '🦩', syl: 'fla|min|go' },
+
+      { w: 'volcano', zh: '火山', t: 'nature', e: '🌋', syl: 'vol|ca|no' },
+      { w: 'desert', zh: '沙漠', t: 'nature', e: '🏜️', syl: 'des|ert' },
+      { w: 'island', zh: '岛屿', t: 'nature', e: '🏝️', syl: 'is|land' },
+      { w: 'rainbow', zh: '彩虹', t: 'nature', e: '🌈', syl: 'rain|bow' },
+      { w: 'thunder', zh: '雷声', t: 'nature', e: '⛈️', syl: 'thun|der' },
+      { w: 'lightning', zh: '闪电', t: 'nature', e: '⚡', syl: 'light|ning' },
+      { w: 'waterfall', zh: '瀑布', t: 'nature', syl: 'wa|ter|fall' },
+      { w: 'glacier', zh: '冰川', t: 'nature', syl: 'gla|cier' },
+      { w: 'sunset', zh: '日落', t: 'nature', e: '🌅', syl: 'sun|set' },
+      { w: 'fog', zh: '雾', t: 'nature', e: '🌫️' },
+
+      { w: 'airport', zh: '机场', t: 'travel', e: '🛫', syl: 'air|port' },
+      { w: 'luggage', zh: '行李', t: 'travel', e: '🧳', syl: 'lug|gage' },
+      { w: 'passport', zh: '护照', t: 'travel', syl: 'pass|port' },
+      { w: 'museum', zh: '博物馆', t: 'travel', e: '🏛️', syl: 'mu|se|um' },
+      { w: 'subway', zh: '地铁', t: 'travel', e: '🚇', syl: 'sub|way' },
+      { w: 'passenger', zh: '乘客', t: 'travel', syl: 'pas|sen|ger' },
+      { w: 'flight', zh: '航班', t: 'travel', e: '✈️' },
+      { w: 'schedule', zh: '时刻表', t: 'travel', e: '📅', syl: 'sched|ule' },
+      { w: 'traffic', zh: '交通', t: 'travel', e: '🚦', syl: 'traf|fic' },
+      { w: 'hotel', zh: '旅馆', t: 'travel', e: '🏨' },
+
+      { w: 'keyboard', zh: '键盘', t: 'technology', e: '⌨️', syl: 'key|board' },
+      { w: 'screen', zh: '屏幕', t: 'technology', e: '🖥️' },
+      { w: 'Internet', zh: '互联网', t: 'technology', e: '🌐', syl: 'In|ter|net' },
+      { w: 'experiment', zh: '实验', t: 'technology', e: '🧪', syl: 'ex|per|i|ment' },
+      { w: 'calculator', zh: '计算器', t: 'technology', syl: 'cal|cu|la|tor' },
+      { w: 'invention', zh: '发明', t: 'technology', e: '💡', syl: 'in|ven|tion' },
+      { w: 'message', zh: '消息', t: 'technology', e: '💬', syl: 'mes|sage' },
+      { w: 'password', zh: '密码', t: 'technology', e: '🔑', syl: 'pass|word' },
+      { w: 'electric', zh: '电的', t: 'technology', e: '🔌', syl: 'e|lec|tric' },
+      { w: 'robot', zh: '机器人', t: 'technology', e: '🤖', syl: 'ro|bot' },
+
+      { w: 'nervous', zh: '紧张的', t: 'feelings', e: '😰', syl: 'ner|vous' },
+      { w: 'proud', zh: '自豪的', t: 'feelings' },
+      { w: 'brave', zh: '勇敢的', t: 'feelings' },
+      { w: 'curious', zh: '好奇的', t: 'feelings', syl: 'cu|ri|ous' },
+      { w: 'lazy', zh: '懒惰的', t: 'feelings', e: '😴', syl: 'la|zy' },
+      { w: 'honest', zh: '诚实的', t: 'feelings', syl: 'hon|est' },
+      { w: 'patient', zh: '有耐心的', t: 'feelings', syl: 'pa|tient' },
+      { w: 'polite', zh: '礼貌的', t: 'feelings', syl: 'po|lite' },
+      { w: 'embarrassed', zh: '尴尬的', t: 'feelings', e: '😳', syl: 'em|bar|rassed' },
+      { w: 'confident', zh: '自信的', t: 'feelings', syl: 'con|fi|dent' }
+    ],
+    sentences: [
+      { s: 'The parrot repeated everything I said in a loud voice.', zh: '鹦鹉大声地重复了我说的每一句话。', wrong: ['我大声地重复了鹦鹉说的每一句话。', '鹦鹉安静地听我说话。'] },
+      { s: 'We watched the peacock open its tail like a big fan.', zh: '我们看着孔雀像一把大扇子一样打开尾巴。', wrong: ['我们看着孔雀像一把大扇子一样合上尾巴。', '我们看着火烈鸟像一把大扇子一样打开尾巴。'] },
+      { s: 'A chameleon can change colour to hide itself.', zh: '变色龙会改变颜色来隐藏自己。', wrong: ['变色龙不会改变颜色。', '章鱼会改变颜色来隐藏自己。'] },
+      { s: 'The owl sleeps during the day and hunts at night.', zh: '猫头鹰白天睡觉，夜里捕猎。', wrong: ['猫头鹰白天捕猎，夜里睡觉。', '猫头鹰白天睡觉，夜里唱歌。'] },
+      { s: 'You can see lightning before you hear the thunder.', zh: '你会先看到闪电，再听到雷声。', wrong: ['你会先听到雷声，再看到闪电。', '你会同时看到闪电并听到雷声。'] },
+      { s: 'The desert is very hot during the day but cold at night.', zh: '沙漠白天很热，但晚上很冷。', wrong: ['沙漠白天和晚上都很热。', '沙漠白天很冷，但晚上很热。'] },
+      { s: 'We walked to the waterfall and took some photos there.', zh: '我们走到瀑布那里，拍了几张照片。', wrong: ['我们开车经过瀑布，没有拍照。', '我们走到山顶，拍了几张照片。'] },
+      { s: 'The rainbow appeared after the rain stopped.', zh: '雨停之后，彩虹出现了。', wrong: ['下雨之前，彩虹出现了。', '雨停之后，彩虹消失了。'] },
+      { s: 'Our flight was delayed because of the fog.', zh: '因为大雾，我们的航班延误了。', wrong: ['因为大雾，我们的航班提前了。', '因为下雨，我们的航班延误了。'] },
+      { s: "Don't forget your passport, or you can't get on the plane.", zh: '别忘了带护照，否则你上不了飞机。', wrong: ['别忘了带行李，否则你上不了飞机。', '别忘了带护照，这样你就能赶上火车。'] },
+      { s: 'The subway is faster than the bus, but it is more crowded.', zh: '地铁比公交车快，但是更拥挤。', wrong: ['公交车比地铁快，但是更拥挤。', '地铁比公交车慢，也更拥挤。'] },
+      { s: 'Please check the schedule before you leave for the airport.', zh: '出发去机场之前，请先查看时刻表。', wrong: ['到达机场之后，请先查看时刻表。', '出发去机场之前，请先收拾行李。'] },
+      { s: 'We did an interesting experiment in the science lab.', zh: '我们在科学实验室做了一个有趣的实验。', wrong: ['我们在科学实验室看了一个有趣的实验。', '我们在教室里做了一个有趣的实验。'] },
+      { s: "This invention helps people who can't hear.", zh: '这项发明帮助听不见的人。', wrong: ['这项发明帮助看不见的人。', '这项发明帮助不能走路的人。'] },
+      { s: 'Never tell your password to anyone.', zh: '不要把你的密码告诉任何人。', wrong: ['可以把你的密码告诉好朋友。', '不要把你的消息告诉任何人。'] },
+      { s: 'The screen is too bright. It hurts my eyes.', zh: '屏幕太亮了，伤我的眼睛。', wrong: ['屏幕太暗了，伤我的眼睛。', '屏幕太小了，伤我的眼睛。'] },
+      { s: 'I was nervous before the competition, but confident afterwards.', zh: '比赛前我很紧张，但比赛后我很自信。', wrong: ['比赛前我很自信，但比赛后我很紧张。', '比赛前和比赛后我都很紧张。'] },
+      { s: 'My little brother was embarrassed because he forgot the words.', zh: '我弟弟因为忘了词而感到尴尬。', wrong: ['我弟弟因为忘了词而感到自豪。', '我妹妹因为忘了词而感到尴尬。'] },
+      { s: 'She is patient with the old man and always polite to him.', zh: '她对那位老人很有耐心，而且总是很有礼貌。', wrong: ['她对那位老人没有耐心，而且总是很没礼貌。', '她对那位老人很有礼貌，但总是没有耐心。'] },
+      { s: 'Be honest: did you break the window?', zh: '说实话，窗户是你打破的吗？', wrong: ['老实说，是你修好了窗户吗？', '说实话，门是你打破的吗？'] }
+    ],
+    dialogues: [
+      { q: 'What do you usually do at the weekend?', a: 'I usually play volleyball with my friends.', wrong: ["I'm playing volleyball now.", 'I went to school by bus.'] },
+      { q: 'How often do you use the Internet?', a: 'Almost every day, mostly for homework.', wrong: ['About two hours.', 'At eight o\'clock.'] },
+      { q: 'Have you ever been to another country?', a: "Yes, I have. I went to Japan last year.", wrong: ['Yes, I will go next year.', "No, I'm not."] },
+      { q: "What was the weather like on your holiday?", a: 'It was sunny at first, but then it rained.', wrong: ['It is sunny and warm today.', 'I like sunny weather.'] },
+      { q: 'What are you going to do this evening?', a: "I'm going to visit my grandparents.", wrong: ['I visited my grandparents yesterday.', 'I go to school every evening.'] },
+      { q: 'Why do you like science lessons?', a: 'Because we do lots of fun experiments.', wrong: ['Because I like sports.', 'For two years.'] },
+      { q: 'Excuse me, could you tell me the way to the museum?', a: 'Go straight on and turn left at the traffic lights.', wrong: ["It's open from nine to five.", 'Yes, I could.'] },
+      { q: "What's your best friend like?", a: "He's honest, and he's always cheerful.", wrong: ['He likes playing chess.', "He's ten years old."] },
+      { q: 'What did you think of the film?', a: 'It was exciting, although the ending was sad.', wrong: ['I thought about the film.', 'I watched it at home.'] },
+      { q: 'Would you like to come to my birthday party?', a: "I'd love to. What time does it start?", wrong: ['I went to a party last week.', "No, I'm not."] }
+    ],
+    praise: ['Well done!', 'Good job!', "That's right!", 'Perfect!', 'Yummy!', 'Brilliant!'],
+    lose: '太臭啦，芝麻飞去洗澡了',
+    win: '芝麻长大啦'
+  };
+
+  root.SESAME_DATA = DATA;
+  if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
+})(typeof window !== 'undefined' ? window : globalThis);

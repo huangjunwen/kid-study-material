@@ -1,6 +1,6 @@
 /* 猪小嘻的学习资料 - Service Worker
  * 更新内容时：把 VERSION 改成新值（如 v2），部署后客户端会自动换新版并刷新 */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'kidstudy-' + VERSION;
 
 const PRECACHE = [
@@ -21,6 +21,14 @@ const PRECACHE = [
   'gaosi/3b/ch02/ex6.html',
   'gaosi/3b/ch02/practice.html',
   'gaosi/3b/ch02/homework.html',
+  'english/',
+  'english/index.html',
+  'english/sesame/',
+  'english/sesame/index.html',
+  'english/sesame/game.css',
+  'english/sesame/words.js',
+  'english/sesame/engine.js',
+  'english/sesame/game.js',
   'assets/style.css',
   'assets/app.js',
   'assets/icons/icon-192.png',
