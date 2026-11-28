@@ -4,11 +4,19 @@
 
   var CONFIG = {
     n: 5,
-    target: 30,
+    target: 32,
+    start: 10,
+    hunger: 1,
+    flyProb: 0.25,
+    hatJoy: 2,
+    toolProb: 0.12,
+    toolW: { wand: 5, cap: 4, gift: 3 },
+    giftW: { seed: 20, millet: 22, salad: 12, feast: 4, tissue: 14, mop: 5, robot: 3, wand: 5, cap: 5 },
     mergeMin: 3,
     tissueBase: 0.25,
     tissuePerPoop: 0.10,
     tissueMax: 0.6,
+    tissueIdle: 0.08,
     retestMin: 2,
     retestMax: 3,
     masteredStreak: 3,
@@ -17,15 +25,20 @@
   };
 
   var ITEMS = {
-    seed: { k: 'seed', zh: '种子', en: 'seed', e: '🌱', v: 1, up: 'millet' },
-    millet: { k: 'millet', zh: '小米穗', en: 'millet', e: '🌾', v: 4, up: 'salad' },
-    salad: { k: 'salad', zh: '沙拉', en: 'salad', e: '🥗', v: 15, up: 'feast' },
-    feast: { k: 'feast', zh: '大餐', en: 'feast', e: '🍱', v: 50 },
-    tissue: { k: 'tissue', zh: '纸巾', en: 'tissue', e: '🧻', clean: 1, up: 'mop' },
-    mop: { k: 'mop', zh: '拖把', en: 'mop', e: '🧹', clean: 'cross', up: 'robot' },
-    robot: { k: 'robot', zh: '扫地机器人', en: 'robot', e: '🤖', clean: 'all' }
+    seed: { k: 'seed', zh: '种子', en: 'seed', e: '🌱', icon: 'seed', v: 1, up: 'millet' },
+    millet: { k: 'millet', zh: '小米穗', en: 'millet', e: '🌾', icon: 'millet', v: 6, up: 'salad' },
+    salad: { k: 'salad', zh: '沙拉', en: 'salad', e: '🥗', icon: 'salad', v: 20, up: 'feast' },
+    feast: { k: 'feast', zh: '大餐', en: 'feast', e: '🍱', icon: 'feast', v: 60 },
+    tissue: { k: 'tissue', zh: '纸巾', en: 'tissue', e: '🧻', icon: 'tissue', clean: 1, up: 'mop' },
+    mop: { k: 'mop', zh: '拖把', en: 'mop', e: '🧹', icon: 'mop', clean: 'cross', up: 'robot' },
+    robot: { k: 'robot', zh: '扫地机器人', en: 'robot', e: '🤖', icon: 'robot', clean: 'all' },
+    wand: { k: 'wand', zh: '魔法棒', en: 'magic wand', e: '🪄', icon: 'wand', up: null },
+    cap: { k: 'cap', zh: '鸭舌帽', en: 'cap', e: '🧢', icon: 'cap', hat: 1, up: 'tophat' },
+    tophat: { k: 'tophat', zh: '绅士帽', en: 'top hat', e: '🎩', icon: 'tophat', hat: 2, up: 'crown' },
+    crown: { k: 'crown', zh: '王冠', en: 'crown', e: '👑', icon: 'crown', hat: 3 },
+    gift: { k: 'gift', zh: '惊喜盒', en: 'present', e: '🎁', icon: 'gift', open: 1 }
   };
-  var POOP = { k: 'poop', zh: '便便', en: 'poop', e: '💩' };
+  var POOP = { k: 'poop', zh: '便便', en: 'poop', e: '💩', icon: 'poop' };
 
   var TYPE_WEIGHTS = {
     easy: { word2pic: 20, word2zh: 40, sent2zh: 18, respond: 12, spell: 10 },
@@ -53,7 +66,7 @@
     for (i = 0; i < C.n * C.n; i++) cells.push(null);
     return {
       cfg: C, n: C.n, cells: cells, bird: Math.floor(C.n * C.n / 2),
-      hand: null, select: null, growth: 0, status: 'playing',
+      hand: null, select: null, hat: null, growth: C.start, status: 'playing', lostReason: null,
       rng: rng || Math.random, saved: saved || {}, stats: {},
       recent: [], asked: [], retest: [], qNo: 0, cur: null, log: []
     };
@@ -62,6 +75,7 @@
   function info(k) { return k === 'poop' ? POOP : ITEMS[k]; }
   function isFood(k) { return !!(ITEMS[k] && ITEMS[k].v != null); }
   function isCleaner(k) { return !!(ITEMS[k] && ITEMS[k].clean != null); }
+  function isHat(k) { return !!(ITEMS[k] && ITEMS[k].hat != null); }
   function row(s, i) { return Math.floor(i / s.n); }
   function col(s, i) { return i % s.n; }
 
@@ -104,6 +118,12 @@
 
   function poops(s) { return find(s, 'poop'); }
 
+  function upgradables(s) {
+    var out = [], i;
+    for (i = 0; i < s.cells.length; i++) if (s.cells[i] && (ITEMS[s.cells[i].k] || {}).up) out.push(i);
+    return out;
+  }
+
   function fail(reason) { return { ok: false, reason: reason, events: [] }; }
 
   function hasTarget(s, i) {
@@ -118,7 +138,7 @@
     var i, c;
     for (i = 0; i < s.cells.length; i++) {
       c = s.cells[i];
-      if (c && (isFood(c.k) || (isCleaner(c.k) && hasTarget(s, i)))) return true;
+      if (c && (isFood(c.k) || isHat(c.k) || (isCleaner(c.k) && hasTarget(s, i)))) return true;
     }
     return false;
   }
@@ -127,18 +147,13 @@
     if (s.status !== 'playing') return;
     if (s.growth >= s.cfg.target) { s.status = 'won'; ev.push({ type: 'won' }); return; }
     if (!empties(s).length) {
-      if (!canFree(s)) { s.status = 'lost'; ev.push({ type: 'lost', reason: 'nospace' }); return; }
+      if (!canFree(s)) { s.status = 'lost'; s.lostReason = 'nospace'; ev.push({ type: 'lost', reason: 'nospace' }); return; }
       if (s.hand) ev.push({ type: 'needSpace' });
     }
   }
 
-  function place(s, i) {
-    if (s.status !== 'playing') return fail('over');
-    if (!s.hand) return fail('nohand');
-    if (i === s.bird || i < 0 || i >= s.cells.length || s.cells[i]) return fail('occupied');
-    var ev = [{ type: 'place', idx: i, k: s.hand }], cur = i, guard = 0, k, up, g, j, from;
-    s.cells[i] = { k: s.hand };
-    s.hand = null;
+  function cascade(s, cur, ev) {
+    var guard = 0, k, up, g, j, from;
     while (guard++ < 20) {
       k = s.cells[cur].k;
       up = ITEMS[k] && ITEMS[k].up;
@@ -151,6 +166,28 @@
       ev.push({ type: 'merge', from: from, k: k, to: up, at: cur });
       if (g.length >= 4 && !s.hand) { s.hand = 'tissue'; ev.push({ type: 'bonus', k: 'tissue' }); }
     }
+  }
+
+  function moveBird(s, ev) {
+    var emp = empties(s), nb, adj, to, walk;
+    if (!emp.length) return;
+    nb = neighbors(s, s.bird);
+    adj = emp.filter(function (i) { return nb.indexOf(i) >= 0; });
+    walk = adj.length > 0 && s.rng() >= s.cfg.flyProb;
+    to = walk ? adj[Math.floor(s.rng() * adj.length)] : emp[Math.floor(s.rng() * emp.length)];
+    ev.push({ type: walk ? 'walk' : 'fly', from: s.bird, to: to });
+    s.bird = to;
+  }
+
+  function place(s, i) {
+    if (s.status !== 'playing') return fail('over');
+    if (!s.hand) return fail('nohand');
+    if (i === s.bird || i < 0 || i >= s.cells.length || s.cells[i]) return fail('occupied');
+    var ev = [{ type: 'place', idx: i, k: s.hand }];
+    s.cells[i] = { k: s.hand };
+    s.hand = null;
+    cascade(s, i, ev);
+    if (!s.hand) moveBird(s, ev);
     recheck(s, ev);
     return { ok: true, events: ev };
   }
@@ -196,13 +233,65 @@
     return { ok: true, events: ev };
   }
 
+  function useWand(s, i, target) {
+    var c = s.cells[i], t, up, ev;
+    if (s.status !== 'playing') return fail('over');
+    if (!c || c.k !== 'wand') return fail('nowand');
+    if (target == null || target === i) {
+      if (target == null && !upgradables(s).length) return fail('nothing');
+      s.select = s.select === i ? null : i;
+      return { ok: true, events: [{ type: 'select', idx: i, on: s.select === i }] };
+    }
+    t = s.cells[target];
+    up = t && ITEMS[t.k] && ITEMS[t.k].up;
+    if (!up) return fail('notupgrade');
+    s.cells[i] = null;
+    s.select = null;
+    s.cells[target] = { k: up };
+    ev = [{ type: 'upgrade', wand: i, idx: target, from: t.k, to: up }];
+    cascade(s, target, ev);
+    recheck(s, ev);
+    return { ok: true, events: ev };
+  }
+
+  function wearHat(s, i) {
+    var c = s.cells[i], ev;
+    if (s.status !== 'playing') return fail('over');
+    if (!c || !isHat(c.k)) return fail('nohat');
+    ev = [{ type: 'wear', idx: i, k: c.k, prev: s.hat, v: s.cfg.hatJoy }];
+    s.cells[i] = null;
+    s.hat = c.k;
+    s.select = null;
+    s.growth += s.cfg.hatJoy;
+    recheck(s, ev);
+    return { ok: true, events: ev };
+  }
+
+  function openGift(s, i) {
+    var c = s.cells[i], k, ev;
+    if (s.status !== 'playing') return fail('over');
+    if (!c || c.k !== 'gift') return fail('nogift');
+    k = pickWeighted(s.cfg.giftW, s.rng);
+    s.cells[i] = { k: k };
+    ev = [{ type: 'open', idx: i, k: k }];
+    cascade(s, i, ev);
+    recheck(s, ev);
+    return { ok: true, events: ev };
+  }
+
   function tap(s, i) {
-    var c = s.cells[i];
+    var c = s.cells[i], sel;
     if (s.status !== 'playing') return fail('over');
     if (s.hand && !c && i !== s.bird) return place(s, i);
-    if (c && isFood(c.k)) return feed(s, i);
-    if (c && isCleaner(c.k)) return useCleaner(s, i);
-    if (c && c.k === 'poop' && s.select != null) return useCleaner(s, s.select, i);
+    sel = s.select != null ? s.cells[s.select] : null;
+    if (sel && sel.k === 'wand' && c) return useWand(s, s.select, i);
+    if (sel && sel.k === 'tissue' && c && c.k === 'poop') return useCleaner(s, s.select, i);
+    if (!c) return fail('nothing');
+    if (isFood(c.k)) return feed(s, i);
+    if (isCleaner(c.k)) return useCleaner(s, i);
+    if (c.k === 'wand') return useWand(s, i);
+    if (isHat(c.k)) return wearHat(s, i);
+    if (c.k === 'gift') return openGift(s, i);
     return fail('nothing');
   }
 
@@ -225,10 +314,10 @@
   }
 
   function reward(s, diff, hinted) {
-    var p;
+    var n = poops(s).length;
     if (hinted) return 'seed';
-    p = Math.min(s.cfg.tissueMax, s.cfg.tissueBase + s.cfg.tissuePerPoop * poops(s).length);
-    if (s.rng() < p) return 'tissue';
+    if (s.rng() < (n ? Math.min(s.cfg.tissueMax, s.cfg.tissueBase + s.cfg.tissuePerPoop * n) : s.cfg.tissueIdle)) return 'tissue';
+    if (s.rng() < s.cfg.toolProb) return pickWeighted(s.cfg.toolW, s.rng);
     if (diff === 'easy') return 'seed';
     if (diff === 'medium') return s.rng() < 0.8 ? 'seed' : 'millet';
     return s.rng() < 0.2 ? 'seed' : 'millet';
@@ -240,7 +329,7 @@
     s.recent.push(!!correct);
     if (s.recent.length > 5) s.recent.shift();
     record(s, q.key, !!correct);
-    s.log.push({ key: q.key, reveal: q.reveal, type: q.type, correct: !!correct });
+    s.log.push({ key: q.key, reveal: q.reveal, type: q.type, correct: !!correct, show: q.show });
     s.retest = s.retest.filter(function (x) { return x.key !== q.key; });
     if (correct) {
       r = reward(s, q.difficulty, hinted);
@@ -257,6 +346,7 @@
       emp = empties(s);
       if (!emp.length) {
         s.status = 'lost';
+        s.lostReason = 'nofloor';
         ev.push({ type: 'lost', reason: 'nofloor' });
       } else {
         to = emp[Math.floor(s.rng() * emp.length)];
@@ -283,6 +373,12 @@
     r = rng() * total;
     for (i = 0; i < ws.length; i++) { r -= ws[i]; if (r < 0) return i; }
     return ws.length - 1;
+  }
+
+  function pickWeighted(obj, rng) {
+    var ks = Object.keys(obj), ws = [], i;
+    for (i = 0; i < ks.length; i++) ws.push(obj[ks[i]]);
+    return ks[weighted(ws, rng)];
   }
 
   function bias(s) {
@@ -398,12 +494,14 @@
       kind: 'word', key: 'w:' + w.w, word: w, type: type, difficulty: TYPE_DIFF[type],
       prompt: PROMPTS[type], say: w.w, answerText: w.w,
       hint: (w.e ? w.e + ' ' : '') + w.zh,
-      reveal: w.w + ' ' + w.zh + (w.e ? ' ' + w.e : '')
+      reveal: w.w + ' ' + w.zh + (w.e ? ' ' + w.e : ''),
+      show: { en: w.w, zh: w.zh, pic: w.pic, e: w.e, ex: w.ex, exzh: w.exzh, parts: chunks(w) },
+      sayMore: w.ex
     };
     if (type === 'word2zh') {
       q.options = shuffle([{ v: w.zh, ok: true }].concat(pickDistractors(s, D.words, w, function (o) { return { v: o.zh }; }, 3)), s.rng);
     } else if (type === 'word2pic') {
-      q.options = shuffle([{ v: w.e, ok: true }].concat(pickDistractors(s, D.words.filter(function (o) { return o.e; }), w, function (o) { return { v: o.e }; }, 2)), s.rng);
+      q.options = shuffle([{ v: w.e, ok: true, pic: w.pic }].concat(pickDistractors(s, D.words.filter(function (o) { return o.e; }), w, function (o) { return { v: o.e, pic: o.pic }; }, 2)), s.rng);
     } else {
       q.tiles = spellTiles(s, w);
       q.len = chunks(w).length;
@@ -416,8 +514,13 @@
     var pre = type === 'sent2zh' ? 's:' : 'd:';
     var i = idx == null ? pickContent(s, list, pre) : idx;
     var it = list[i], q = { type: type, difficulty: TYPE_DIFF[type], prompt: PROMPTS[type], key: pre + i, ref: i };
-    if (type === 'sent2zh') { q.kind = 'sent'; q.say = it.s; q.answerText = it.zh; q.hint = it.s; q.reveal = it.s + ' — ' + it.zh; }
-    else { q.kind = 'dlg'; q.say = it.q; q.answerText = it.a; q.hint = it.q; q.reveal = it.q + ' — ' + it.a; }
+    if (type === 'sent2zh') {
+      q.kind = 'sent'; q.say = it.s; q.answerText = it.zh; q.hint = it.s; q.reveal = it.s + ' — ' + it.zh;
+      q.show = { en: it.s, zh: it.zh }; q.sayMore = it.s;
+    } else {
+      q.kind = 'dlg'; q.say = it.q; q.answerText = it.a; q.hint = it.q; q.reveal = it.q + ' — ' + it.a;
+      q.show = { q: it.q, qzh: it.qzh, a: it.a, azh: it.azh }; q.sayMore = it.q + ' ' + it.a;
+    }
     q.options = shuffle([{ v: q.answerText, ok: true }, { v: it.wrong[0] }, { v: it.wrong[1] }], s.rng);
     return q;
   }
@@ -425,6 +528,15 @@
   function nextQuestion(s) {
     if (s.status !== 'playing' || s.hand) return null;
     var i, r = null, q, type, first = s.qNo === 0;
+    if (!first) {
+      s.growth -= s.cfg.hunger;
+      if (s.growth <= 0) {
+        s.growth = 0;
+        s.status = 'lost';
+        s.lostReason = 'starve';
+        return null;
+      }
+    }
     for (i = 0; i < s.retest.length; i++) {
       if (s.retest[i].due <= s.qNo + 1) { r = s.retest.splice(i, 1)[0]; break; }
     }
@@ -456,7 +568,7 @@
     var out = [], pos = {}, i, e, m;
     for (i = 0; i < s.log.length; i++) {
       e = s.log[i];
-      if (pos[e.key] == null) { pos[e.key] = out.length; out.push({ key: e.key, reveal: e.reveal, type: e.type, wrong: 0, last: true }); }
+      if (pos[e.key] == null) { pos[e.key] = out.length; out.push({ key: e.key, reveal: e.reveal, type: e.type, show: e.show, wrong: 0, last: true }); }
       m = out[pos[e.key]];
       if (e.correct) m.last = true; else { m.wrong++; m.last = false; }
     }
@@ -465,12 +577,14 @@
 
   var api = {
     CONFIG: CONFIG, ITEMS: ITEMS, POOP: POOP, TYPE_WEIGHTS: TYPE_WEIGHTS, PROMPTS: PROMPTS,
-    createGame: createGame, info: info, isFood: isFood, isCleaner: isCleaner,
+    createGame: createGame, info: info, isFood: isFood, isCleaner: isCleaner, isHat: isHat,
     row: row, col: col, neighbors: neighbors, group: group, empties: empties, find: find, poops: poops,
+    upgradables: upgradables,
     hasTarget: hasTarget, canFree: canFree, place: place, feed: feed, useCleaner: useCleaner, tap: tap,
+    useWand: useWand, wearHat: wearHat, openGift: openGift, moveBird: moveBird,
     reward: reward, answer: answer, bias: bias, nextQuestion: nextQuestion,
     buildWordQ: buildWordQ, buildSentenceQ: buildSentenceQ, spellTiles: spellTiles, chunks: chunks,
-    weightOf: weightOf, mergeStats: mergeStats, review: review, shuffle: shuffle
+    weightOf: weightOf, mergeStats: mergeStats, review: review, shuffle: shuffle, pickWeighted: pickWeighted
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

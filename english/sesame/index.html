@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>芝麻快长大 · 英语</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="game.css">
@@ -15,15 +15,17 @@
 <body class="sg">
 <div class="crumbbox"><a href="../../../index.html">🏠 首页</a><span class="sep">›</span><a href="../index.html">🦜 英语</a><span class="sep">›</span><span class="cur">🐦 芝麻快长大</span></div><a class="upd" data-upd="1" title="清理缓存并检查更新">⟳ 更新</a>
 <h1>🐦 芝麻快长大</h1>
-<div class="subtitle">听芝麻说话，答对就能喂它长大</div>
 <div class="sg-wrap">
 <div class="sg-side">
-<div class="sg-hud"><div class="sg-bar"><div class="sg-fill" id="sg-fill"></div></div><div class="sg-num" id="sg-num">成长 <span id="sg-growth">0</span>/<span id="sg-goal">30</span></div><div class="sg-qno" id="sg-qno"></div></div>
+<div class="sg-hud" id="sg-hud"><div class="sg-bar"><div class="sg-fill" id="sg-fill"></div></div><div class="sg-num" id="sg-num">成长 <span id="sg-growth">0</span>/<span id="sg-goal">32</span></div><div class="sg-qno" id="sg-qno"></div></div>
 <div class="sg-board" id="sg-board"></div>
-<div class="sg-tools"><button class="sg-btn" id="sg-mute" type="button">🔊 声音</button><button class="sg-btn" id="sg-restart" type="button">↻ 重新开始</button></div>
+<div class="sg-pill" id="sg-pill"></div>
+<div class="sg-tools"><button class="sg-btn" id="sg-mute" type="button">🔊 声音</button><button class="sg-btn" id="sg-voice" type="button">🎙 语音</button><button class="sg-btn" id="sg-restart" type="button">↻ 重新开始</button></div>
+<div class="sg-toast" id="sg-toast"></div>
 </div>
-<div class="sg-card" id="sg-card"></div>
+<div class="sg-modal off" id="sg-modal"><div class="sg-backdrop" id="sg-backdrop"></div><div class="sg-sheet" id="sg-sheet"></div></div>
 </div>
+<button class="sg-resume off" id="sg-resume" type="button">📝 继续答题</button>
 <div class="sg-over" id="sg-over"></div>
 <script src="words.js"></script>
 <script src="engine.js"></script>

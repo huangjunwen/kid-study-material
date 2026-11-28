@@ -13,14 +13,22 @@
 
 Triple Town 式合成 + 听力答题。纯静态、无构建、无依赖。
 
-- `words.js`：**内容唯一入口**（`window.SESAME_DATA`）。`words` 每项 `{w, zh, t, e?, syl?}`：有 `syl`（`par|rot`）按音节块拼；没有则按字母拼，所以无 `syl` 的单词 ≤6 个字母。`sentences` `{s, zh, wrong[2]}`，`dialogues` `{q, a, wrong[2]}`。难度对标 KET/PET（太简单的词孩子不要）。
-- `engine.js`：纯逻辑（`window.Sesame`，不碰 DOM，Node 下可 require）。棋盘/合成/喂食/清洁/奖惩/出题调度全在这里；所有数值在顶部 `CONFIG`。
-- `game.js` + `game.css`：UI、动画、语音、音效、存档。类名一律 `sg-` 前缀（`grid/tile/card/answer` 等全局名已被占用）。
-- 规则：答对 → 手里拿一个物品放到空格（3 个同类相邻自动合成，一次合成 4 个奖励纸巾）；答错 → 芝麻拉便便并飞走；点食物芝麻飞过去吃掉 = 成长值；纸巾擦 1 个 → 拖把擦一行一列 → 机器人全擦。成长值到 `target` 赢；没空格子输。
-- 数值校准（模拟 1000 局）：`target` 30 时全对约 17–19 题通关，正确率 90% 约 22–26 题，80% 约 30–33 题；60 时太长（80% 要 66 题）。改 `target` 前先重跑模拟。
+- `words.js`：**内容唯一入口**（`window.SESAME_DATA`）。`words` 每项 `{w, zh, t, e?, syl?, pic?, ex, exzh}`：有 `syl`（`par|rot`）按音节块拼；没有则按字母拼，所以无 `syl` 的单词 ≤6 个字母。`pic` = `img/pic/<pic>.svg` 文件名（Fluent 没有的词只用 emoji）。`ex`/`exzh` = 例句 + 翻译（例句必须包含单词本身）。`sentences` `{s, zh, wrong[2]}`，`dialogues` `{q, qzh, a, azh, wrong[2]}`。难度对标 KET/PET（太简单的词孩子不要）。
+- `engine.js`：纯逻辑（`window.Sesame`，不碰 DOM，Node 下可 require）。棋盘/合成/喂食/清洁/道具/奖惩/出题调度全在这里；所有数值在顶部 `CONFIG`。
+- `game.js` + `game.css` + `index.html`：UI、动画、语音、音效、存档。类名一律 `sg-` 前缀（`grid/tile/card/answer` 等全局名已被占用）。
+- `img/`：Fluent Emoji 扁平图标（MIT，许可证在 `img/LICENSE`）。`ITEMS[k].icon` = `img/<icon>.svg`。URL 规律 `assets/<Name %20 空格>/Flat/<lower_snake>_flat.svg`（仓库 microsoft/fluentui-emoji），要顺序下载并带 User-Agent。
+- 流程：点芝麻 → 弹层出题并朗读（手机 = 底部抽屉，≥1000px = 棋盘旁的卡片）→ 作答 → 结果页（对错都显示答案 + 中文 + 例句 + 🔊，0.8 秒内点击无效）→ 点一下关闭 → 答错：拉便便飞走；答对：手里拿奖励放到空格 → 自由使用物品 → 再点芝麻出下一题。未答题时点棋盘只会收起弹层（「继续答题」回来）。
+- 规则：
+  - 饥饿：成长值开局 10，第二题起每出一题扣 1，扣到 0 输。种子 +1 只能持平，合成才净增长（小米穗 6 / 沙拉 20 / 大餐 60）。
+  - 挪动：放好奖励后芝麻往旁边空格走；旁边没空格或 25% 概率直接飞走。答错 = 拉便便并飞走。
+  - 合成：3 个同类相邻自动合成；一次合成 4 个奖励纸巾。
+  - 清洁：纸巾擦 1 个 → 拖把擦一行一列 → 机器人全擦。
+  - 道具（约 12% 的奖励）：魔法棒点一下再点食物/清洁工具升一级；帽子链 鸭舌帽 → 绅士帽 → 王冠，点一下芝麻戴上（+2 成长值，不挪窝）；惊喜盒点开原地变出随机物品。
+  - 赢：成长值到 `target`。输：饿扁 / 便便太多没地方飞 / 棋盘满且腾不出格子。
+- 数值校准（模拟 500 局，`target` 32）：会合成的玩家全对约 12 题、90% 约 21 题、80% 约 36 题通关（胜率 90%），70% 胜率 65%；只吃不合成的玩家 80% 胜率仅 47%，会慢慢饿死。改数值前先重跑模拟。
 - 测试：`node --test english/sesame/engine.test.js`（Node 22 直接传目录会失败，必须传文件）。
-- 调试：URL 加 `?debug=1` 暴露 `window.__sg`（state/phase/busy、start()、answer(correct)、tap(i)），用于浏览器自动化。
-- 语音：只用系统 TTS（Web Speech，优先 en-GB）；设备没有英文语音时自动改为显示英文文字。**开发机没有英文语音，听不到，需在 iPad 上人工验声。**
+- 调试：URL 加 `?debug=1` 暴露 `window.__sg`（state/phase/busy/modal/spoken、start()、bird()、answer(correct)、close()、tap(i)、collapse()、expand()、hint()），用于浏览器自动化。
+- 语音：只用系统 TTS（Web Speech）。开始页和「🎙 语音」面板可选声音（优先英式女声）、试听、调音调（默认 1.3），存在 localStorage `sesame.voice.v1`；设备没有英文语音时自动改为显示英文文字。**开发机没有英文语音，听不到，需在 iPad 上人工验声。**
 - 芝麻形象：灰白两色的玄凤鹦鹉（白头白冠、灰身灰嘴，**没有黄脸蛋和橙脸颊**），内联 SVG 在 game.js 的 `SVG` 常量。
 
 ## 生成器（改动例题/练习/作业数据的唯一入口）
