@@ -19,24 +19,23 @@
     crown: '点帽子，芝麻戴上，成长值 +2',
     gift: '点惊喜盒，拆开有随机礼物'
   };
-  var SVG = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'
-    + '<path d="M58 70 L92 92 L84 97 L76 94 L54 78 Z" fill="#9aa5b1"/>'
-    + '<path d="M44 84 L44 95 M56 84 L56 95" stroke="#8a95a2" stroke-width="3" stroke-linecap="round" fill="none"/>'
-    + '<ellipse cx="50" cy="62" rx="23" ry="25" fill="#b4bdc7" stroke="#95a0ac" stroke-width="1.5"/>'
-    + '<path d="M46 54 C60 46 74 54 72 70 C68 80 54 80 46 68 Z" fill="#95a0ac"/>'
-    + '<path d="M38 22 C34 10 26 5 19 9 C27 11 33 15 36 23 Z" fill="#fff" stroke="#c5cdd6" stroke-width="1.2" stroke-linejoin="round"/>'
-    + '<path d="M43 19 C42 6 36 0 29 2 C37 5 39 10 40 20 Z" fill="#fff" stroke="#c5cdd6" stroke-width="1.2" stroke-linejoin="round"/>'
-    + '<path d="M48 19 C52 8 58 3 65 6 C57 8 53 13 51 21 Z" fill="#fff" stroke="#c5cdd6" stroke-width="1.2" stroke-linejoin="round"/>'
-    + '<circle cx="46" cy="36" r="18" fill="#fff" stroke="#c5cdd6" stroke-width="1.5"/>'
-    + '<circle cx="39" cy="41" r="4.5" fill="#e6ebf0"/>'
-    + '<path d="M30 35 L17 40 L30 45 Z" fill="#8e99a6"/>'
-    + '<circle cx="40" cy="33" r="3.4" fill="#2c3e50"/>'
-    + '<circle cx="41.2" cy="31.8" r="1.1" fill="#fff"/>'
-    + '</svg>';
+  var SPR = 'img/sesame/';
+  var POSE = {
+    idle: [['front-a', 0]],
+    talk: [['front-a', 0], ['front-b', 0]],
+    walkR: [['side-r-a', 0], ['side-r-b', 0], ['side-r-c', 0]],
+    walkL: [['side-l-a', 0], ['side-l-b', 0], ['side-l-c', 0]],
+    walkUp: [['back-a', 0], ['back-b', 0], ['back-a', 0]],
+    walkDown: [['front-b', 0], ['front-a', 0], ['front-b', 0]],
+    flyR: [['fly-a', 1], ['fly-c', 0], ['fly-b', 1]],
+    flyL: [['fly-a', 0], ['fly-c', 1], ['fly-b', 0]]
+  };
+  var BIG = { intro: 'front-a', won: 'front-open', starve: 'front-b', fly: 'back-open' };
 
   var s = null, phase = 'intro', busy = false, hinted = false, picked = [], timers = [], muted = false;
   var cur = null, resultAt = 0, pending = null, toastT = null, sayDone = true, hoverIdx = -1;
   var cellEls = [], birdEl = null, hatEl = null, sayEl = null, ac = null, voice = null, voiceOK = null, saySeq = 0, spoken = [];
+  var bodyImg = null, birdAt = 12, poseSeq = 0, talkT = null;
   var vset = { name: '', lang: '', pitch: 1.3 };
 
   function wait(ms, fn) { var id = setTimeout(fn, ms); timers.push(id); return id; }
@@ -74,13 +73,25 @@
     voiceOK = !!voice || vs.some(isEn);
   }
   function textMode() { return muted || voiceOK === false || !window.speechSynthesis; }
-  function birdTalk(on) { if (birdEl) birdEl.classList.toggle('talk', on); }
+  function birdTalk(on) {
+    if (!birdEl) return;
+    birdEl.classList.toggle('talk', on);
+    if (talkT) { clearTimeout(talkT); talkT = null; }
+    if (!on) { restPose(); return; }
+    var i = 0;
+    var tick = function () {
+      if (!birdEl.classList.contains('talk')) return;
+      if (!birdEl.classList.contains('fly') && !birdEl.classList.contains('walk') && !birdEl.classList.contains('hop')) setPose(POSE.talk[i++ % POSE.talk.length]);
+      talkT = setTimeout(tick, 180);
+    };
+    tick();
+  }
 
   function estMs(text) {
     var w = text.split(/\s+/).length, p = (text.match(/[,.!?;:]/g) || []).length;
     return Math.min(9000, Math.max(1200, 600 + 380 * w + 250 * p));
   }
-  function said() { if (sayDone) return; sayDone = true; setCont(); }
+  function said() { if (sayDone) return; sayDone = true; saySeq++; setCont(); }
   function listening() { return phase === 'result' && !sayDone; }
   function sayLock(text) {
     sayDone = !text || textMode();
@@ -175,9 +186,11 @@
     hatEl = document.createElement('div');
     hatEl.className = 'sg-hat';
     birdEl.appendChild(hatEl);
+    bodyImg = document.createElement('img');
+    bodyImg.alt = '';
     d = document.createElement('div');
     d.className = 'sg-bird-body';
-    d.innerHTML = SVG;
+    d.appendChild(bodyImg);
     birdEl.appendChild(d);
     sayEl = document.createElement('div');
     sayEl.className = 'sg-say';
@@ -195,13 +208,44 @@
     if (w) board.style.setProperty('--cell', ((w - 16 - 4 * (s.n - 1)) / s.n).toFixed(2) + 'px');
   }
 
+  function setPose(fr) {
+    var name = fr[0], grp = name.split('-')[0] + (name.indexOf('side-') === 0 ? '-' + name.split('-')[1] : '');
+    if (bodyImg.getAttribute('src') !== SPR + name + '.webp') bodyImg.src = SPR + name + '.webp';
+    bodyImg.style.transform = fr[1] ? 'scaleX(-1)' : '';
+    birdEl.classList.remove('p-front', 'p-side-r', 'p-side-l', 'p-back', 'p-fly');
+    birdEl.classList.add('p-' + grp);
+  }
+
+  function restPose() {
+    if (/(?:^|\s)(?:fly|walk|hop|talk)(?:\s|$)/.test(birdEl.className)) return;
+    poseSeq++;
+    setPose(POSE.idle[0]);
+  }
+
+  function playFrames(list, step, dur) {
+    var seq = poseSeq, i, n = Math.ceil(dur / step);
+    for (i = 0; i < n; i++) {
+      (function (k) { wait(k * step, function () { if (seq === poseSeq) setPose(list[k % list.length]); }); })(i);
+    }
+    wait(dur, restPose);
+  }
+
   function setBird(idx, mode) {
+    var dc = S.col(s, idx) - S.col(s, birdAt), dr = S.row(s, idx) - S.row(s, birdAt), list, cls = mode, dur = 0;
+    birdAt = idx;
     birdEl.style.setProperty('--r', S.row(s, idx));
     birdEl.style.setProperty('--c', S.col(s, idx));
     birdEl.classList.toggle('below', S.row(s, idx) === 0);
+    if (mode === 'fly') { list = dc < 0 ? POSE.flyL : POSE.flyR; dur = 600; }
+    else if (mode === 'hop') {
+      cls = dc ? 'walk' : 'hop';
+      list = dc > 0 ? POSE.walkR : dc < 0 ? POSE.walkL : dr < 0 ? POSE.walkUp : POSE.walkDown;
+      dur = 450;
+    }
     if (mode) {
-      birdEl.classList.add(mode);
-      wait(mode === 'fly' ? 600 : 450, function () { birdEl.classList.remove(mode); });
+      birdEl.classList.add(cls);
+      wait(dur, function () { birdEl.classList.remove(cls); });
+      playFrames(list, mode === 'fly' ? 130 : dur / list.length, dur);
     }
   }
 
@@ -387,6 +431,7 @@
     wait(t, function () {
       draw(s.cells, { sel: s.select, up: s.select != null });
       busy = false; markTargets();
+      restPose();
       done();
     });
   }
@@ -410,7 +455,10 @@
     over.classList.add('off');
     closeModal();
     setHat(null);
+    birdEl.classList.remove('talk', 'fly', 'walk', 'hop', 'wiggle');
+    if (talkT) { clearTimeout(talkT); talkT = null; }
     setBird(s.bird, null);
+    restPose();
     draw(s.cells);
     goalEl.textContent = s.cfg.target;
     updateHud();
@@ -642,7 +690,7 @@
   function end(status) {
     var won = status === 'won', rows = S.review(s), okN = s.log.filter(function (x) { return x.correct; }).length;
     var need = rows.filter(function (r) { return r.wrong > 0; }), done = rows.filter(function (r) { return r.wrong === 0; }), h;
-    var rv = s.wonBy === 'review', st = S.mergeStats(s.saved, s.stats);
+    var rv = s.wonBy === 'review', st = S.mergeStats(s.saved, s.stats), big = won ? BIG.won : s.lostReason === 'starve' ? BIG.starve : BIG.fly;
     var title = rv ? '📖 错题补完啦！' : won ? '🎉 ' + D.win : s.lostReason === 'starve' ? '🍽️ ' + D.starve : '🛁 ' + D.lose;
     phase = 'over';
     busy = false; markTargets();
@@ -651,7 +699,7 @@
     bubble();
     saveStats();
     if (won) sfx.win(); else sfx.lose();
-    h = '<div class="sg-panel end"><div class="sg-big">' + SVG + '</div><h2>' + esc(title) + '</h2>'
+    h = '<div class="sg-panel end"><div class="sg-big"><img src="' + SPR + big + '.webp" alt=""></div><h2>' + esc(title) + '</h2>'
       + '<div class="sg-stat">' + (rv ? '补完了 ' + rows.length + ' 个错题 · ' : '') + '答对 ' + okN + ' / ' + s.log.length + ' 题' + (won && !rv ? ' · 成长值 ' + s.growth : '') + '</div>';
     if (need.length) {
       h += '<div class="sg-list">';
@@ -731,7 +779,7 @@
 
   function intro() {
     var wn = S.wrongKeys(loadStats(), S.CONFIG);
-    var h = '<div class="sg-panel intro"><div class="sg-big">' + SVG + '</div><h2>🐦 芝麻快长大</h2><ul class="sg-rules">'
+    var h = '<div class="sg-panel intro"><div class="sg-big"><img src="' + SPR + BIG.intro + '.webp" alt=""></div><h2>🐦 芝麻快长大</h2><ul class="sg-rules">'
       + '<li>👆 点芝麻出题：听一听，选出正确答案</li>'
       + '<li>✅ 答对得到奖励，放到空格子里；3 个一样的挨在一起会合成更好的</li>'
       + '<li>🍽️ 点食物，芝麻就去吃掉。每出一题芝麻会饿 1 点，只吃种子刚刚吃饱，合成高级食物才能长大</li>'
@@ -767,6 +815,9 @@
     goalEl.textContent = S.CONFIG.target;
     s = S.createGame();
     buildBoard();
+    Object.keys(POSE).concat(Object.keys(BIG)).forEach(function (k) {
+      (POSE[k] || [[BIG[k], 0]]).forEach(function (f) { var im = new Image(); im.src = SPR + f[0] + '.webp'; });
+    });
     draw(s.cells);
     fit();
     if (window.ResizeObserver) new ResizeObserver(fit).observe(board);
@@ -813,6 +864,7 @@
         collapse: collapse,
         expand: expand,
         hint: useHint,
+        pose: function (n, hat, flip) { setHat(hat || null); restPose(); setPose([n, !!flip]); },
         voices: allVoices
       };
     }

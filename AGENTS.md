@@ -30,9 +30,9 @@ Triple Town 式合成 + 听力答题。纯静态、无构建、无依赖。
   - 补习（错题本）：每题按 key 记 seen/ok/streak（localStorage `sesame.stats.v1`，`S.mergeStats` 合并）；`S.wrongKeys` = 答错次数多于答对且连对 < `reviewStreak`(2) 的 key。开始页有错题时显示「📖 补习错题 · N 题」→ 错题本面板（✓ ok / seen + 🔊）→ `S.createGame({review:true})` 只出这些 key，每个连对 2 次算补完；HUD「补习 第 N 题」，不扣饥饿值，结束 `wonBy === 'review'` 标题「📖 错题补完啦！」，结束面板每行带 ✓ ok / seen。
 - 数值校准（模拟 500 局，`target` 32）：会合成的玩家全对约 12 题、90% 约 21 题、80% 约 36 题通关（胜率 90%），70% 胜率 65%；只吃不合成的玩家 80% 胜率仅 47%，会慢慢饿死。改数值前先重跑模拟。
 - 测试：`node --test english/sesame/engine.test.js`（43 个用例；Node 22 直接传目录会失败，必须传文件）。
-- 调试：URL 加 `?debug=1` 暴露 `window.__sg`（state/phase/busy/modal/spoken、start()、bird()、answer(correct)、close()、tap(i)、collapse()、expand()、hint()、voices()），用于浏览器自动化；phase 取值 intro/idle/asking/result/closing/book/over。
+- 调试：URL 加 `?debug=1` 暴露 `window.__sg`（state/phase/busy/modal/spoken、start()、bird()、answer(correct)、close()、tap(i)、collapse()、expand()、hint()、pose(name, hat, flip)、voices()），用于浏览器自动化；phase 取值 intro/idle/asking/result/closing/book/over。
 - 语音：只用系统 TTS（Web Speech）。开始页和「🎙 语音」面板可选声音（优先英式女声）、试听、调音调（默认 1.3），存在 localStorage `sesame.voice.v1`；设备没有英文语音时自动改为显示英文文字。**开发机没有英文语音，听不到，需在 iPad 上人工验声。**
-- 芝麻形象：灰白两色的玄凤鹦鹉（白头白冠、灰身灰嘴，**没有黄脸蛋和橙脸颊**），内联 SVG 在 game.js 的 `SVG` 常量。
+- 芝麻形象：灰白两色的玄凤鹦鹉（白头白冠、灰身灰嘴，**没有黄脸蛋和橙脸颊**）。精灵图 `img/sesame/*.webp` 共 15 张（256×352 画布：站立姿势脚底 y=270、冠顶 y=55，飞行姿势居中），由角色设定图 `sources/zhima.jpeg`（gitignore）生成：`python3 sources/zhima/cut.py sources/zhima.jpeg english/sesame/img/sesame`（投影切格 → 从四边洪水填充去白底、鸟身上的白色保留 → 边缘 1px 反白 → 按脚底对齐缩放 → WebP q92，约 190 KB）。`game.js` 的 `POSE` 表按动作选帧，动画结束回到空闲：空闲 `front-a`；说话 180ms 轮换 `front-a/b`；往右/左走 `side-r-*`/`side-l-*` 三帧；往上走 `back-a/b`（背面），往下走 `front-a/b`；飞行 `fly-a/c/b` 循环 130ms 一帧（`fly-a/b` 是朝左原画，往右飞用 `scaleX(-1)`，`fly-c` 反之）。`#sg-bird` 上的 `p-front/p-side-r/p-side-l/p-back/p-fly` 决定帽子位置（飞行时隐藏帽子）。开始/结束面板大图 `BIG`：开始 `front-a`，赢 `front-open`，饿扁 `front-b`，飞走 `back-open`。换设定图后检查：各视角脚底基线一致、白底去干净、翅膀尖没被裁。
 
 ## 生成器（改动例题/练习/作业数据的唯一入口）
 

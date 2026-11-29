@@ -1,6 +1,6 @@
 /* 猪小嘻的学习资料 - Service Worker
  * 更新内容时：把 VERSION 改成新值（如 v2），部署后客户端会自动换新版并刷新 */
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = 'kidstudy-' + VERSION;
 
 const PRECACHE = [
@@ -81,6 +81,21 @@ const PRECACHE = [
   'english/sesame/img/pic/thunder.svg',
   'english/sesame/img/pic/traffic.svg',
   'english/sesame/img/pic/volcano.svg',
+  'english/sesame/img/sesame/front-a.webp',
+  'english/sesame/img/sesame/front-b.webp',
+  'english/sesame/img/sesame/front-open.webp',
+  'english/sesame/img/sesame/side-r-a.webp',
+  'english/sesame/img/sesame/side-r-b.webp',
+  'english/sesame/img/sesame/side-r-c.webp',
+  'english/sesame/img/sesame/side-l-a.webp',
+  'english/sesame/img/sesame/side-l-b.webp',
+  'english/sesame/img/sesame/side-l-c.webp',
+  'english/sesame/img/sesame/fly-a.webp',
+  'english/sesame/img/sesame/fly-b.webp',
+  'english/sesame/img/sesame/fly-c.webp',
+  'english/sesame/img/sesame/back-a.webp',
+  'english/sesame/img/sesame/back-b.webp',
+  'english/sesame/img/sesame/back-open.webp',
   'assets/style.css',
   'assets/app.js',
   'assets/icons/icon-192.png',

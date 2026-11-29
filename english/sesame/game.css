@@ -29,17 +29,23 @@ body.sg{padding:10px 10px calc(16px + env(safe-area-inset-bottom));justify-conte
 @keyframes sgbump{50%{transform:scale(1.35)}}
 @keyframes sgshake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 #sg-bird{position:absolute;left:8px;top:8px;width:var(--cell,70px);height:var(--cell,70px);transform:translate(calc(var(--c,2)*(100% + 4px)),calc(var(--r,2)*(100% + 4px)));transition:transform .6s cubic-bezier(.5,.05,.35,1.15);z-index:3;cursor:pointer}
-#sg-bird.hop{transition:transform .45s cubic-bezier(.4,0,.6,1)}
-.sg-bird-body{width:100%;height:100%;transform-origin:50% 90%;transition:transform .3s}
-#sg-bird.fly .sg-bird-body{transform:scale(1.28)}
+#sg-bird.hop,#sg-bird.walk{transition:transform .45s cubic-bezier(.4,0,.6,1)}
+.sg-bird-body{position:absolute;left:0;top:-12.5%;width:100%;height:137.5%;transform-origin:50% 50%;transition:transform .3s}
+.sg-bird-body img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))}
+#sg-bird.fly .sg-bird-body{transform:scale(1.12)}
 #sg-bird.hop .sg-bird-body{animation:sghop .45s ease}
+#sg-bird.walk .sg-bird-body{animation:sgbob .45s ease}
 #sg-bird.talk .sg-bird-body{animation:sgtalk .35s ease-in-out infinite}
 #sg-bird.wiggle .sg-bird-body{animation:sgwiggle .5s ease}
 @keyframes sghop{50%{transform:translateY(-18%) rotate(-6deg)}}
+@keyframes sgbob{25%{transform:translateY(-6%) rotate(-3deg)}75%{transform:translateY(-6%) rotate(3deg)}}
 @keyframes sgtalk{50%{transform:translateY(-5%) rotate(-3deg)}}
 @keyframes sgwiggle{25%{transform:rotate(-10deg)}50%{transform:rotate(8deg)}75%{transform:rotate(-5deg)}}
-#sg-bird svg{display:block;width:100%;height:100%;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))}
-.sg-hat{position:absolute;left:10%;top:-15%;width:80%;height:46%;z-index:2;display:none;pointer-events:none}
+.sg-hat{position:absolute;left:32%;top:9%;width:36%;height:28%;z-index:2;display:none;pointer-events:none}
+#sg-bird.p-side-r .sg-hat{left:59%;top:11%;width:34%;height:26%;transform:rotate(12deg)}
+#sg-bird.p-side-l .sg-hat{left:7%;top:11%;width:34%;height:26%;transform:rotate(-12deg)}
+#sg-bird.p-side-l .sg-hat img{transform:scaleX(-1)}
+#sg-bird.p-fly .sg-hat{display:none}
 .sg-hat.on{display:block;animation:sgpop .35s ease}
 .sg-hat img{width:100%;height:100%;object-fit:contain}
 .sg-say{position:absolute;bottom:104%;left:50%;transform:translateX(-50%);background:#fff;border-radius:14px;padding:4px 10px;font-size:13px;font-weight:bold;color:#4da3ff;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.12);display:none;pointer-events:none;z-index:5}
@@ -138,8 +144,8 @@ body.sg{padding:10px 10px calc(16px + env(safe-area-inset-bottom));justify-conte
 .sg-over.off{display:none}
 .sg-panel{background:#fff;border-radius:24px;padding:22px 20px;width:min(92vw,440px);max-height:calc(100vh - 24px);overflow:auto;scrollbar-width:none;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.25);animation:pop .35s}
 .sg-panel h2{font-size:26px;margin:6px 0}
-.sg-big{width:120px;height:120px;margin:0 auto}
-.sg-big svg{display:block;width:100%;height:100%}
+.sg-big{width:120px;height:165px;margin:0 auto}
+.sg-big img{display:block;width:100%;height:100%;object-fit:contain}
 .sg-rules{list-style:none;text-align:left;font-size:16px;line-height:1.55;margin:8px 0 14px;color:#2c3e50}
 .sg-rules li{padding:3px 0}
 .sg-rules img{width:20px;height:20px;vertical-align:-4px}
@@ -178,13 +184,13 @@ body.sg{padding:10px 10px calc(16px + env(safe-area-inset-bottom));justify-conte
 @media (max-height:720px){
   .sg-panel{padding:14px 18px}
   .sg-panel h2{font-size:22px;margin:2px 0}
-  .sg-big{width:84px;height:84px}
+  .sg-big{width:84px;height:116px}
   .sg-rules{font-size:14px;line-height:1.45;margin:4px 0 8px}
   .sg-rules li{padding:1px 0}
   .sg-voice{padding:8px 10px;margin-bottom:8px}
   .sg-vnote{display:none}
   .sg-panel .go{font-size:19px;padding:10px 28px}
-  .sg-panel.end .sg-big{width:72px;height:72px}
+  .sg-panel.end .sg-big{width:72px;height:99px}
   .sg-stat{font-size:16px;margin:2px 0 6px}
   .sg-row{padding:4px 8px;font-size:14px}
   .sg-chips{gap:5px;margin-bottom:8px}
