@@ -3,7 +3,7 @@
   function $(id) { return document.getElementById(id); }
   var board = $('sg-board'), modal = $('sg-modal'), sheet = $('sg-sheet'), backdrop = $('sg-backdrop'), over = $('sg-over');
   var hudEl = $('sg-hud'), fill = $('sg-fill'), growthEl = $('sg-growth'), numEl = $('sg-num'), goalEl = $('sg-goal'), qnoEl = $('sg-qno');
-  var pillEl = $('sg-pill'), resumeBtn = $('sg-resume'), toastEl = $('sg-toast');
+  var pillEl = $('sg-pill'), resumeBtn = $('sg-resume'), toastEl = $('sg-toast'), tipEl = $('sg-tip');
   var muteBtn = $('sg-mute'), voiceBtn = $('sg-voice'), restartBtn = $('sg-restart');
   var KEY = 'sesame.stats.v1', VKEY = 'sesame.voice.v1';
   var SPK = '<img src="img/ui-speaker.svg" alt="🔊">', EYE = '<img src="img/ui-eye.svg" alt="👁">';
@@ -35,7 +35,7 @@
     + '</svg>';
 
   var s = null, phase = 'intro', busy = false, hinted = false, picked = [], timers = [], muted = false;
-  var cur = null, resultAt = 0, pending = null, toastT = null;
+  var cur = null, resultAt = 0, pending = null, toastT = null, sayDone = true, hoverIdx = -1;
   var cellEls = [], birdEl = null, hatEl = null, sayEl = null, ac = null, voice = null, voiceOK = null, saySeq = 0, spoken = [];
   var vset = { name: '', lang: '', pitch: 1.3 };
 
@@ -76,21 +76,37 @@
   function textMode() { return muted || voiceOK === false || !window.speechSynthesis; }
   function birdTalk(on) { if (birdEl) birdEl.classList.toggle('talk', on); }
 
+  function estMs(text) {
+    var w = text.split(/\s+/).length, p = (text.match(/[,.!?;:]/g) || []).length;
+    return Math.min(9000, Math.max(1200, 600 + 380 * w + 250 * p));
+  }
+  function said() { if (sayDone) return; sayDone = true; setCont(); }
+  function listening() { return phase === 'result' && !sayDone; }
+  function sayLock(text) {
+    sayDone = !text || textMode();
+    speak(text);
+    setCont();
+  }
+  function setCont() {
+    var el = document.querySelector('.sg-res .sg-cont');
+    if (!el) return;
+    el.classList.toggle('listening', listening());
+    el.textContent = listening() ? '🔊 芝麻正在读，听完再继续' : '👆 点一下继续';
+  }
+
   function speak(text, sync, force) {
     if (!text || (!force && textMode())) return;
     spoken.push(text);
-    var u = new SpeechSynthesisUtterance(text), seq;
+    var u = new SpeechSynthesisUtterance(text), seq = ++saySeq;
     u.lang = voice && voice.lang ? voice.lang : 'en-GB';
     if (voice) u.voice = voice;
     u.rate = 0.95;
     u.pitch = vset.pitch;
     u.onstart = function () { birdTalk(true); };
-    u.onend = u.onerror = function () { birdTalk(false); };
-    if (sync) { speechSynthesis.speak(u); return; }
-    speechSynthesis.cancel();
-    seq = ++saySeq;
-    wait(80, function () { if (seq === saySeq) speechSynthesis.speak(u); });
-    wait(text.length * 90 + 1500, function () { if (seq === saySeq) birdTalk(false); });
+    u.onend = u.onerror = function () { if (seq !== saySeq) return; birdTalk(false); said(); };
+    if (sync) speechSynthesis.speak(u);
+    else { speechSynthesis.cancel(); wait(80, function () { if (seq === saySeq) speechSynthesis.speak(u); }); }
+    wait(estMs(text), function () { if (seq === saySeq) { birdTalk(false); said(); } });
   }
 
   function audio() {
@@ -149,6 +165,8 @@
       d = document.createElement('div');
       d.className = 'sg-cell empty';
       d.setAttribute('data-i', i);
+      d.addEventListener('mouseenter', (function (idx) { return function () { showTip(idx); }; })(i));
+      d.addEventListener('mouseleave', clearTip);
       board.appendChild(d);
       cellEls.push(d);
     }
@@ -166,6 +184,9 @@
     birdEl.appendChild(sayEl);
     board.appendChild(birdEl);
     birdEl.addEventListener('click', function (e) { e.stopPropagation(); tapBird(); });
+    birdEl.addEventListener('mouseenter', function () { showTip(s.bird); });
+    birdEl.addEventListener('mouseleave', clearTip);
+    board.addEventListener('mouseleave', clearTip);
     setBird(s.bird, null);
   }
 
@@ -203,16 +224,42 @@
       if (fx.drop && fx.drop.indexOf(i) >= 0) cls += ' drop';
       if (fx.fade && fx.fade.indexOf(i) >= 0) cls += ' fade';
       if (fx.sel === i) cls += ' sel';
-      if (fx.up && c && S.ITEMS[c.k] && S.ITEMS[c.k].up) cls += ' can';
       if (el.className !== cls) el.className = cls;
       if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = k ? icon(k) : ''; }
     });
+    markTargets();
+  }
+
+  function markTargets() {
+    var live = s && phase === 'idle' && !busy, can = live ? S.targets(s).can : [], area = live && hoverIdx >= 0 ? S.area(s, hoverIdx) : [];
+    cellEls.forEach(function (el, j) {
+      el.classList.toggle('can', can.indexOf(j) >= 0);
+      el.classList.toggle('area', area.indexOf(j) >= 0);
+    });
+  }
+
+  function showTip(i) {
+    var text;
+    if (!s || phase !== 'idle' || busy) return;
+    text = S.hint(s, i);
+    hoverIdx = text ? i : -1;
+    tipEl.textContent = text;
+    tipEl.classList.toggle('on', !!text);
+    markTargets();
+  }
+
+  function clearTip() {
+    hoverIdx = -1;
+    if (!tipEl) return;
+    tipEl.textContent = '';
+    tipEl.classList.remove('on');
+    markTargets();
   }
 
   function updateHud(bump) {
     fill.style.width = Math.min(100, s.growth / s.cfg.target * 100) + '%';
     growthEl.textContent = s.growth;
-    qnoEl.textContent = s.qNo ? '第 ' + s.qNo + ' 题' : '';
+    qnoEl.textContent = s.qNo ? (s.review ? '补习 第 ' : '第 ') + s.qNo + ' 题' : '';
     hudEl.classList.toggle('hungry', s.growth <= 3);
     if (bump) {
       numEl.classList.remove('bump');
@@ -226,8 +273,11 @@
     board.classList.toggle('placing', !!it);
     pillEl.classList.toggle('on', !!it);
     if (!it) return;
+    if (it.icon) board.style.setProperty('--hand', 'url("img/' + it.icon + '.svg")');
     h = '把 ' + icon(it.k) + ' <b>' + esc(it.en) + '</b> ' + esc(it.zh) + ' 放到一个空格子里';
     h += '<small>' + esc(HINTS[it.k] || '放好后点它，芝麻会飞过去吃掉；3 个一样的挨在一起会合成更好的') + '</small>';
+    if (it && S.info(it.k).clean && S.poops(s).length) h += '<small>直接点便便就能用；放到空格子里可以留着合成</small>';
+    else if (it && it.k === 'wand' && S.upgradables(s).length) h += '<small>直接点食物就能升级</small>';
     pillEl.innerHTML = h;
   }
 
@@ -243,7 +293,12 @@
   function openModal() { modal.classList.remove('off'); resumeBtn.classList.add('off'); }
   function closeModal() { modal.classList.add('off'); resumeBtn.classList.add('off'); }
   function collapsed() { return modal.classList.contains('off'); }
-  function collapse() { if (!asking()) return; modal.classList.add('off'); resumeBtn.classList.remove('off'); }
+  function collapse() {
+    if (!asking()) return;
+    if (listening()) { toast('先听完哦'); return; }
+    modal.classList.add('off');
+    resumeBtn.classList.remove('off');
+  }
   function expand() {
     if (!asking()) return;
     openModal();
@@ -298,14 +353,14 @@
           });
           break;
         case 'wipe':
-          gone = [ev.cleaner].concat(ev.poops);
+          gone = (ev.cleaner >= 0 ? [ev.cleaner] : []).concat(ev.poops);
           wait(t, function () { draw(view, { fade: gone }); sfx.wipe(); });
           wait(t + 260, function () { gone.forEach(function (i) { view[i] = null; }); draw(view); });
           t += 380;
           break;
         case 'upgrade':
-          wait(t, function () { draw(view, { fade: [ev.wand] }); sfx.magic(); });
-          wait(t + 300, function () { view[ev.wand] = null; view[ev.idx] = { k: ev.to }; draw(view, { pop: [ev.idx] }); });
+          wait(t, function () { if (ev.wand >= 0) draw(view, { fade: [ev.wand] }); sfx.magic(); });
+          wait(t + 300, function () { if (ev.wand >= 0) view[ev.wand] = null; view[ev.idx] = { k: ev.to }; draw(view, { pop: [ev.idx] }); });
           t += 640;
           break;
         case 'wear':
@@ -331,7 +386,7 @@
     });
     wait(t, function () {
       draw(s.cells, { sel: s.select, up: s.select != null });
-      busy = false;
+      busy = false; markTargets();
       done();
     });
   }
@@ -342,12 +397,12 @@
     try { localStorage.setItem(KEY, JSON.stringify(S.mergeStats(s.saved, s.stats))); } catch (e) {}
   }
 
-  function newGame() {
+  function newGame(opts) {
     clearTimers();
     if (window.speechSynthesis) speechSynthesis.cancel();
-    s = S.createGame(null, Math.random, loadStats());
+    s = S.createGame(opts && opts.review ? { review: true } : null, Math.random, loadStats());
     phase = 'idle';
-    busy = false;
+    busy = false; markTargets();
     hinted = false;
     picked = [];
     cur = null;
@@ -439,7 +494,7 @@
     if (picked.length === q.len) {
       busy = true;
       wait(350, function () {
-        busy = false;
+        busy = false; markTargets();
         submit(picked.map(function (x) { return q.tiles[x]; }).join('') === q.word.w, null);
       });
     }
@@ -460,7 +515,7 @@
     });
     if (!q.options) {
       right = S.chunks(q.word).join('') === picked.map(function (x) { return q.tiles[x]; }).join('');
-      Array.prototype.forEach.call(sheet.querySelectorAll('.sg-slot'), function (el) { el.classList.add(right ? 'ok' : 'bad'); });
+      Array.prototype.forEach.call(sheet.querySelectorAll('.sg-slot'), function (el) { el.classList.add(correct ? 'ok' : 'bad'); });
       Array.prototype.forEach.call(sheet.querySelectorAll('.sg-tile'), function (el) { el.classList.add('used'); });
     }
     h += '<div class="st ' + (correct ? 'ok' : 'bad') + '">' + (correct ? '✅ ' + esc(praise) : '❌ 再记一记～') + '</div>';
@@ -478,9 +533,9 @@
     h += '<div class="sg-cont">👆 点一下继续</div></div>';
     sheet.insertAdjacentHTML('beforeend', h);
     Array.prototype.forEach.call(sheet.querySelectorAll('.sg-sp'), function (b) {
-      b.addEventListener('click', function (e) { e.stopPropagation(); speak(says[+b.getAttribute('data-s')]); });
+      b.addEventListener('click', function (e) { e.stopPropagation(); sayLock(says[+b.getAttribute('data-s')]); });
     });
-    sheet.scrollTop = sheet.scrollHeight;
+    setCont();
   }
 
   function submit(correct, chosen) {
@@ -496,17 +551,22 @@
     renderResult(q, correct, chosen, correct ? S.info(res.events[0].reward) : null, praise);
     if (correct) {
       sfx.ok();
-      speak(praise + ' ' + answerSpeech(q));
+      sayLock(praise + ' ' + answerSpeech(q));
     } else {
       sfx.bad();
       birdEl.classList.add('wiggle');
       wait(500, function () { birdEl.classList.remove('wiggle'); });
-      speak('Oops. ' + answerSpeech(q));
+      sayLock('Oops. ' + answerSpeech(q));
     }
   }
 
   function closeResult() {
-    if (phase !== 'result' || Date.now() - resultAt < 800) return;
+    if (phase !== 'result') return;
+    if (Date.now() - resultAt < 800 || !sayDone) {
+      var c = document.querySelector('.sg-res .sg-cont');
+      if (c && !sayDone) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+      return;
+    }
     phase = 'closing';
     closeModal();
     cur = null;
@@ -516,6 +576,7 @@
       updateHud(true);
       showPill();
       bubble();
+      markTargets();
     });
   }
 
@@ -552,6 +613,8 @@
       if (res.reason === 'nopoop') toast('现在没有便便可擦');
       else if (res.reason === 'nothing') toast('没有可以升级的物品');
       else if (res.reason === 'notupgrade') toast('魔法棒只能升级食物和清洁工具');
+      else if (res.reason === 'notissue') toast('需要纸巾、拖把或机器人来擦');
+      else if (res.reason === 'notpoop') toast('只能对便便使用');
       return;
     }
     tl(prev, res.events, function () {
@@ -569,35 +632,47 @@
     return key.charAt(0) === 's' ? D.sentences[i].s : D.dialogues[i].q + ' ' + D.dialogues[i].a;
   }
 
+  function rowHtml(r) {
+    var sh = r.show || {};
+    if (r.key.charAt(0) === 'w') return '<b>' + esc(sh.en) + '</b> ' + esc(sh.zh);
+    if (r.key.charAt(0) === 's') return esc(sh.en) + '<br><span class="z">' + esc(sh.zh) + '</span>';
+    return esc(sh.q) + '<br><span class="z">' + esc(sh.a) + '</span>';
+  }
+
   function end(status) {
-    var won = status === 'won', rows = S.review(s), okN = s.log.filter(function (x) { return x.correct; }).length, h, m, cls;
-    var title = won ? '🎉 ' + D.win : s.lostReason === 'starve' ? '🍽️ ' + D.starve : '🛁 ' + D.lose;
+    var won = status === 'won', rows = S.review(s), okN = s.log.filter(function (x) { return x.correct; }).length;
+    var need = rows.filter(function (r) { return r.wrong > 0; }), done = rows.filter(function (r) { return r.wrong === 0; }), h;
+    var rv = s.wonBy === 'review', st = S.mergeStats(s.saved, s.stats);
+    var title = rv ? '📖 错题补完啦！' : won ? '🎉 ' + D.win : s.lostReason === 'starve' ? '🍽️ ' + D.starve : '🛁 ' + D.lose;
     phase = 'over';
-    busy = false;
+    busy = false; markTargets();
     closeModal();
     showPill();
     bubble();
     saveStats();
     if (won) sfx.win(); else sfx.lose();
-    h = '<div class="sg-panel"><div class="sg-big">' + SVG + '</div><h2>' + esc(title) + '</h2>'
-      + '<div class="sg-stat">答对 ' + okN + ' / ' + s.log.length + ' 题' + (won ? ' · 成长值 ' + s.growth : '') + '</div>';
-    if (rows.length) {
+    h = '<div class="sg-panel end"><div class="sg-big">' + SVG + '</div><h2>' + esc(title) + '</h2>'
+      + '<div class="sg-stat">' + (rv ? '补完了 ' + rows.length + ' 个错题 · ' : '') + '答对 ' + okN + ' / ' + s.log.length + ' 题' + (won && !rv ? ' · 成长值 ' + s.growth : '') + '</div>';
+    if (need.length) {
       h += '<div class="sg-list">';
-      rows.forEach(function (r) {
-        m = r.wrong === 0 ? '✅' : r.last ? '🔁' : '❌';
-        cls = r.wrong === 0 ? 'ok' : r.last ? 'fix' : 'bad';
-        h += '<div class="sg-row ' + cls + '"><span class="m">' + m + '</span><span class="tx">' + esc(r.reveal) + '</span><button class="sp" type="button" data-k="' + esc(r.key) + '">' + SPK + '</button></div>';
+      need.forEach(function (r) {
+        h += '<div class="sg-row ' + (r.last ? 'fix' : 'bad') + '"><span class="m">' + (r.last ? '🔁' : '❌') + '</span><span class="tx">' + rowHtml(r) + '</span><span class="sg-cnt">✓ ' + (st[r.key] ? st[r.key].ok : 0) + ' / ' + (st[r.key] ? st[r.key].seen : 0) + '</span><button class="sp" type="button" data-k="' + esc(r.key) + '">' + SPK + '</button></div>';
       });
+      h += '</div>';
+    }
+    if (done.length) {
+      h += '<div class="sg-chips"><span class="lab">✅ 一次就答对 ' + done.length + ' 题</span>';
+      done.forEach(function (r) { if (r.key.charAt(0) === 'w') h += '<button class="chip" type="button" data-k="' + esc(r.key) + '">' + esc(r.show.en) + '</button>'; });
       h += '</div>';
     }
     h += '<button class="go" type="button">再玩一局</button></div>';
     over.innerHTML = h;
     over.classList.remove('off');
-    Array.prototype.forEach.call(over.querySelectorAll('.sp'), function (b) {
+    Array.prototype.forEach.call(over.querySelectorAll('.sp,.chip'), function (b) {
       b.addEventListener('click', function () { speak(textOf(b.getAttribute('data-k'))); });
     });
-    over.querySelector('.go').addEventListener('click', start);
-    if (won) speak('You win! I am a big bird now!');
+    over.querySelector('.go').addEventListener('click', function () { start(); });
+    if (won) speak(rv ? 'Great! You fixed all your mistakes!' : 'You win! I am a big bird now!');
   }
 
   function voiceList() {
@@ -629,20 +704,49 @@
     box.querySelector('.sg-vtry').addEventListener('click', function () { speak("Hello! I am Sesame! Let's learn English together!", true, true); });
   }
 
+  function keyInfo(key) {
+    var w = D.words.filter(function (x) { return 'w:' + x.w === key; })[0], i = +key.slice(2), d;
+    if (w) return { en: w.w, zh: w.zh };
+    if (key.charAt(0) === 's') return { en: D.sentences[i].s, zh: D.sentences[i].zh };
+    d = D.dialogues[i];
+    return { en: d.q + ' — ' + d.a, zh: d.qzh + ' — ' + d.azh };
+  }
+
+  function wrongBook() {
+    var stats = loadStats(), keys = S.wrongKeys(stats, S.CONFIG), h = '<div class="sg-panel book"><h2>📖 错题本</h2><div class="sg-list">';
+    phase = 'book';
+    keys.forEach(function (k) {
+      var inf = keyInfo(k), st = stats[k] || { seen: 0, ok: 0 };
+      h += '<div class="sg-row bad"><span class="tx"><b>' + esc(inf.en) + '</b><br><span class="z">' + esc(inf.zh) + '</span></span><span class="sg-cnt">✓ ' + st.ok + ' / ' + st.seen + '</span><button class="sp" type="button" data-k="' + esc(k) + '">' + SPK + '</button></div>';
+    });
+    h += '</div><button class="go bk" type="button">开始补习</button><button class="go" type="button">返回</button></div>';
+    over.innerHTML = h;
+    over.classList.remove('off');
+    Array.prototype.forEach.call(over.querySelectorAll('.sp'), function (b) {
+      b.addEventListener('click', function () { speak(textOf(b.getAttribute('data-k'))); });
+    });
+    over.querySelector('.go.bk').addEventListener('click', function () { start({ review: true }); });
+    over.querySelector('.go:not(.bk)').addEventListener('click', intro);
+  }
+
   function intro() {
-    var h = '<div class="sg-panel"><div class="sg-big">' + SVG + '</div><h2>🐦 芝麻快长大</h2><ul class="sg-rules">'
+    var wn = S.wrongKeys(loadStats(), S.CONFIG);
+    var h = '<div class="sg-panel intro"><div class="sg-big">' + SVG + '</div><h2>🐦 芝麻快长大</h2><ul class="sg-rules">'
       + '<li>👆 点芝麻出题：听一听，选出正确答案</li>'
       + '<li>✅ 答对得到奖励，放到空格子里；3 个一样的挨在一起会合成更好的</li>'
       + '<li>🍽️ 点食物，芝麻就去吃掉。每出一题芝麻会饿 1 点，只吃种子刚刚吃饱，合成高级食物才能长大</li>'
       + '<li>❌ 答错芝麻会拉便便：用 ' + icon('tissue') + ' 纸巾、' + icon('mop') + ' 拖把、' + icon('robot') + ' 机器人擦干净</li>'
       + '<li>' + icon('wand') + ' 魔法棒给物品升级，' + icon('cap') + ' 帽子戴上加分，' + icon('gift') + ' 惊喜盒拆出礼物</li>'
       + '<li>🏆 成长值到 ' + S.CONFIG.target + ' 就赢；芝麻饿扁或没地方站就输</li>'
-      + '</ul>' + voicePanel() + '<button class="go" type="button">开始游戏</button></div>';
+      + '</ul>' + voicePanel()
+      + (wn.length ? '<button class="go bk" type="button">📖 补习错题 · ' + wn.length + ' 题</button>' : '')
+      + '<button class="go" type="button">开始游戏</button></div>';
     phase = 'intro';
     over.innerHTML = h;
     over.classList.remove('off');
     bindVoice(over.querySelector('.sg-voice'));
-    over.querySelector('.go').addEventListener('click', start);
+    over.querySelector('.go:not(.bk)').addEventListener('click', function () { start(); });
+    if (wn.length) over.querySelector('.go.bk').addEventListener('click', wrongBook);
   }
 
   function openSettings() {
@@ -652,9 +756,9 @@
     over.querySelector('.go').addEventListener('click', function () { over.classList.add('off'); });
   }
 
-  function start() {
+  function start(opts) {
     audio();
-    newGame();
+    newGame(opts);
     speak('Hello! I am Sesame! Tap me!', true);
   }
 

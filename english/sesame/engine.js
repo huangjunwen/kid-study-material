@@ -21,7 +21,8 @@
     retestMax: 3,
     masteredStreak: 3,
     wrongWeight: 3,
-    masteredWeight: 0.6
+    masteredWeight: 0.6,
+    reviewStreak: 2
   };
 
   var ITEMS = {
@@ -66,13 +67,85 @@
     for (i = 0; i < C.n * C.n; i++) cells.push(null);
     return {
       cfg: C, n: C.n, cells: cells, bird: Math.floor(C.n * C.n / 2),
-      hand: null, select: null, hat: null, growth: C.start, status: 'playing', lostReason: null,
+      hand: null, select: null, hat: null, growth: C.start, status: 'playing', lostReason: null, wonBy: null,
       rng: rng || Math.random, saved: saved || {}, stats: {},
-      recent: [], asked: [], retest: [], qNo: 0, cur: null, log: []
+      recent: [], asked: [], retest: [], qNo: 0, cur: null, log: [],
+      review: !!(cfg && cfg.review), reviewKeys: cfg && cfg.review ? wrongKeys(saved || {}, C).filter(keyOk) : []
     };
   }
 
   function info(k) { return k === 'poop' ? POOP : ITEMS[k]; }
+
+  function wrongKeys(saved, C) {
+    var out = [], k, st, ms = (C && C.reviewStreak) || CONFIG.reviewStreak;
+    for (k in saved) {
+      st = saved[k];
+      if (st && st.seen > st.ok && (st.streak || 0) < ms) out.push(k);
+    }
+    return out.sort(function (a, b) { return (saved[b].seen - saved[b].ok) - (saved[a].seen - saved[a].ok); });
+  }
+
+  function cleanerFor(s, p) {
+    var t = find(s, 'tissue'), m = find(s, 'mop').filter(function (j) { return row(s, j) === row(s, p) || col(s, j) === col(s, p); });
+    if (t.length) return t[0];
+    if (m.length) return m[0];
+    return find(s, 'robot')[0];
+  }
+
+  function area(s, i) {
+    var c = s.cells[i], k = c && c.k, src = i, mode, out = [];
+    if (s.status !== 'playing' || !c) return out;
+    if (k === 'poop') {
+      if (s.select != null && s.cells[s.select] && s.cells[s.select].k === 'tissue') return [i];
+      if (isCleaner(s.hand)) { k = s.hand; src = -1; } else { src = cleanerFor(s, i); if (src == null) return out; k = s.cells[src].k; }
+    } else if (isCleaner(k)) src = i;
+    mode = ITEMS[k] && ITEMS[k].clean;
+    if (mode === 1) return src === i ? poops(s) : [i];
+    if (mode === 'cross') {
+      if (k === 'mop' && src === i) return s.cells.map(function (x, j) { return row(s, j) === row(s, i) || col(s, j) === col(s, i) ? j : -1; }).filter(function (j) { return j >= 0; });
+      return poops(s).filter(function (p) { return row(s, p) === row(s, i) || col(s, p) === col(s, i); });
+    }
+    if (mode === 'all') return poops(s);
+    return out;
+  }
+
+  function targets(s) {
+    var can = [], i, c, sel = s.select != null ? s.cells[s.select] : null, wand = (sel && sel.k === 'wand') || s.hand === 'wand';
+    if (s.status !== 'playing') return { can: [] };
+    for (i = 0; i < s.cells.length; i++) {
+      c = s.cells[i];
+      if (!c) continue;
+      if (c.k === 'poop' && ((sel && sel.k === 'tissue') || isCleaner(s.hand) || cleanerFor(s, i) != null)) can.push(i);
+      else if (wand && ITEMS[c.k] && ITEMS[c.k].up) can.push(i);
+    }
+    return { can: can };
+  }
+
+  function hint(s, i) {
+    var c = s.cells[i], sel = s.select != null ? s.cells[s.select] : null, k, j, up;
+    if (s.status !== 'playing') return '';
+    if (i === s.bird) return s.hand ? '' : '点击芝麻出下一题';
+    if (!c) return s.hand ? '把' + info(s.hand).zh + '放在这里' : '';
+    if (c.k === 'poop') {
+      if (sel && sel.k === 'tissue') return '点击用纸巾擦掉';
+      if (isCleaner(s.hand)) return '点击用' + info(s.hand).zh + '擦掉' + (ITEMS[s.hand].clean === 1 ? '' : ITEMS[s.hand].clean === 'all' ? '全部便便' : '这一行一列的便便');
+      j = cleanerFor(s, i);
+      if (j == null) return '有便便！需要纸巾、拖把或机器人';
+      k = s.cells[j].k;
+      return '点击用' + ITEMS[k].zh + '擦掉' + (ITEMS[k].clean === 1 ? '' : ITEMS[k].clean === 'all' ? '全部便便' : '这一行一列的便便');
+    }
+    up = ITEMS[c.k] && ITEMS[c.k].up;
+    if (sel && sel.k === 'wand') return up ? '点击升级成' + ITEMS[up].zh : '';
+    if (s.hand === 'wand' && up) return '点击用魔法棒升级成' + ITEMS[up].zh;
+    if (isFood(c.k)) return '点击让芝麻吃掉：成长 +' + ITEMS[c.k].v;
+    if (c.k === 'tissue') return poops(s).length ? '点击选中纸巾，再点便便' : '现在没有便便';
+    if (c.k === 'mop') return '点击擦掉这一行一列的便便';
+    if (c.k === 'robot') return '点击擦掉全部便便';
+    if (c.k === 'wand') return upgradables(s).length ? '点击拿起魔法棒，再点食物升级' : '没有可以升级的物品';
+    if (isHat(c.k)) return '点击给芝麻戴上：成长 +' + s.cfg.hatJoy;
+    if (c.k === 'gift') return '点击打开惊喜盒';
+    return '';
+  }
   function isFood(k) { return !!(ITEMS[k] && ITEMS[k].v != null); }
   function isCleaner(k) { return !!(ITEMS[k] && ITEMS[k].clean != null); }
   function isHat(k) { return !!(ITEMS[k] && ITEMS[k].hat != null); }
@@ -279,13 +352,45 @@
     return { ok: true, events: ev };
   }
 
+  function useHand(s, i) {
+    var k = s.hand, c = s.cells[i], mode, ps, ev = [], up;
+    if (s.status !== 'playing') return fail('over');
+    if (isCleaner(k)) {
+      if (!c || c.k !== 'poop') return fail('notpoop');
+      mode = ITEMS[k].clean;
+      ps = poops(s).filter(function (p) { return mode === 1 ? p === i : mode === 'all' || row(s, p) === row(s, i) || col(s, p) === col(s, i); });
+      s.hand = null;
+      s.select = null;
+      ps.forEach(function (p) { s.cells[p] = null; });
+      ev.push({ type: 'wipe', cleaner: -1, poops: ps, k: k });
+    } else if (k === 'wand') {
+      up = c && ITEMS[c.k] && ITEMS[c.k].up;
+      if (!up) return fail('notupgrade');
+      s.hand = null;
+      s.select = null;
+      s.cells[i] = { k: up };
+      ev.push({ type: 'upgrade', wand: -1, idx: i, from: c.k, to: up });
+      cascade(s, i, ev);
+    } else return fail('nothing');
+    if (!s.hand) moveBird(s, ev);
+    recheck(s, ev);
+    return { ok: true, events: ev };
+  }
+
   function tap(s, i) {
-    var c = s.cells[i], sel;
+    var c = s.cells[i], sel, j;
     if (s.status !== 'playing') return fail('over');
     if (s.hand && !c && i !== s.bird) return place(s, i);
     sel = s.select != null ? s.cells[s.select] : null;
     if (sel && sel.k === 'wand' && c) return useWand(s, s.select, i);
     if (sel && sel.k === 'tissue' && c && c.k === 'poop') return useCleaner(s, s.select, i);
+    if (s.hand === 'wand' && c && ITEMS[c.k] && ITEMS[c.k].up) return useHand(s, i);
+    if (c && c.k === 'poop') {
+      if (isCleaner(s.hand)) return useHand(s, i);
+      j = cleanerFor(s, i);
+      if (j != null) return useCleaner(s, j, i);
+      return fail('notissue');
+    }
     if (!c) return fail('nothing');
     if (isFood(c.k)) return feed(s, i);
     if (isCleaner(c.k)) return useCleaner(s, i);
@@ -528,7 +633,7 @@
   function nextQuestion(s) {
     if (s.status !== 'playing' || s.hand) return null;
     var i, r = null, q, type, first = s.qNo === 0;
-    if (!first) {
+    if (!first && !s.review) {
       s.growth -= s.cfg.hunger;
       if (s.growth <= 0) {
         s.growth = 0;
@@ -543,6 +648,14 @@
     s.qNo++;
     if (r) {
       q = r.type === 'sent2zh' || r.type === 'respond' ? buildSentenceQ(s, r.type, r.ref) : buildWordQ(s, r.type, r.word);
+    } else if (s.review) {
+      q = pickReview(s);
+      if (!q) {
+        s.qNo--;
+        s.status = 'won';
+        s.wonBy = 'review';
+        return null;
+      }
     } else {
       type = pickType(s, first);
       q = type === 'sent2zh' || type === 'respond' ? buildSentenceQ(s, type, null) : buildWordQ(s, type, null);
@@ -550,6 +663,35 @@
     s.cur = q;
     s.asked.push(q.key);
     if (s.asked.length > 4) s.asked.shift();
+    return q;
+  }
+
+  function keyOk(k) {
+    var i = +k.slice(2);
+    return k.charAt(0) === 'w' ? D.words.some(function (w) { return w.w === k.slice(2); }) : k.charAt(0) === 's' ? i < D.sentences.length : i < D.dialogues.length;
+  }
+
+  function pickReviewType(s, w) {
+    var tw = TYPE_WEIGHTS[bias(s)], types = w.e ? ['word2pic', 'word2zh', 'spell'] : ['word2zh', 'spell'], total = 0, r, i;
+    for (i = 0; i < types.length; i++) total += tw[types[i]];
+    r = s.rng() * total;
+    for (i = 0; i < types.length; i++) { r -= tw[types[i]]; if (r < 0) return types[i]; }
+    return 'word2zh';
+  }
+
+  function pickReview(s) {
+    var ks = s.reviewKeys.filter(function (k) { var st = statOf(s, k); return !(st && st.streak >= s.cfg.reviewStreak); }), live, ws, key, w, q;
+    if (!ks.length) return null;
+    live = ks.filter(function (k) { return s.asked.indexOf(k) < 0; });
+    if (!live.length) live = ks;
+    ws = live.map(function (k) { return weightOf(s, k); });
+    key = live[weighted(ws, s.rng)];
+    if (key.charAt(0) === 'w') {
+      w = D.words.filter(function (x) { return x.w === key.slice(2); })[0];
+      if (!w) return null;
+      q = buildWordQ(s, pickReviewType(s, w), w);
+    } else q = buildSentenceQ(s, key.charAt(0) === 's' ? 'sent2zh' : 'respond', +key.slice(2));
+    q.review = true;
     return q;
   }
 
@@ -581,7 +723,8 @@
     row: row, col: col, neighbors: neighbors, group: group, empties: empties, find: find, poops: poops,
     upgradables: upgradables,
     hasTarget: hasTarget, canFree: canFree, place: place, feed: feed, useCleaner: useCleaner, tap: tap,
-    useWand: useWand, wearHat: wearHat, openGift: openGift, moveBird: moveBird,
+    useWand: useWand, wearHat: wearHat, openGift: openGift, moveBird: moveBird, useHand: useHand,
+    cleanerFor: cleanerFor, area: area, targets: targets, hint: hint, wrongKeys: wrongKeys,
     reward: reward, answer: answer, bias: bias, nextQuestion: nextQuestion,
     buildWordQ: buildWordQ, buildSentenceQ: buildSentenceQ, spellTiles: spellTiles, chunks: chunks,
     weightOf: weightOf, mergeStats: mergeStats, review: review, shuffle: shuffle, pickWeighted: pickWeighted

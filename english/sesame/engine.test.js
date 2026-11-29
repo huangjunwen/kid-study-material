@@ -544,7 +544,7 @@ test('惊喜盒：点开原地变出随机物品，可能触发合成', function
 });
 
 test('点击格子：按内容自动分派', function () {
-  var s = game(1);
+  var s = game(1), res;
   s.hand = 'seed';
   assert.equal(S.tap(s, 0).ok, true);
   assert.equal(s.cells[0].k, 'seed');
@@ -555,13 +555,20 @@ test('点击格子：按内容自动分派', function () {
   assert.equal(s.growth, S.CONFIG.start + S.ITEMS.millet.v);
   assert.equal(s.bird, 1);
   put(s, 2, 'poop');
+  assert.equal(S.tap(s, 2).reason, 'notissue');
   put(s, 3, 'tissue');
-  assert.equal(S.tap(s, 2).reason, 'nothing');
   assert.equal(S.tap(s, 3).ok, true);
   assert.equal(s.select, 3);
   assert.equal(S.tap(s, 2).ok, true);
   assert.equal(s.cells[2], null);
   assert.equal(s.cells[3], null);
+  put(s, 4, 'poop');
+  put(s, 5, 'tissue');
+  res = S.tap(s, 4);
+  assert.equal(res.ok, true);
+  assert.equal(only(res, 'wipe')[0].cleaner, 5);
+  assert.equal(s.cells[4], null);
+  assert.equal(s.cells[5], null);
 });
 
 test('答错：芝麻脚下出现便便，并飞到一个空格', function () {
@@ -903,4 +910,116 @@ test('完整对局：一直答对就能通关，一直答错会输', function ()
   assert.equal(s.status, 'lost');
   assert.ok(s.lostReason === 'starve' || s.lostReason === 'nofloor' || s.lostReason === 'nospace', s.lostReason);
   assert.ok(i <= 30, '题数: ' + i);
+});
+
+test('手里的清洁工具：点便便直接使用，不用先放下', function () {
+  var s = game(3), res;
+  put(s, 0, 'poop'); put(s, 1, 'poop'); put(s, 24, 'poop');
+  s.hand = 'tissue';
+  res = S.tap(s, 0);
+  assert.ok(res.ok);
+  assert.deepEqual(only(res, 'wipe')[0].poops, [0]);
+  assert.equal(only(res, 'wipe')[0].cleaner, -1);
+  assert.equal(s.hand, null);
+  assert.equal(s.cells[0], null);
+  assert.equal(s.cells[1].k, 'poop');
+  assert.equal(moves(res).length, 1);
+  s.hand = 'mop';
+  res = S.tap(s, 1);
+  assert.ok(res.ok);
+  assert.deepEqual(only(res, 'wipe')[0].poops, [1]);
+  assert.equal(s.cells[1], null);
+  assert.equal(s.cells[24].k, 'poop');
+  s.hand = 'robot';
+  res = S.tap(s, 24);
+  assert.ok(res.ok);
+  assert.deepEqual(only(res, 'wipe')[0].poops, [24]);
+  assert.equal(S.poops(s).length, 0);
+  put(s, 5, 'seed');
+  s.hand = 'tissue';
+  assert.equal(S.useHand(s, 5).reason, 'notpoop');
+});
+
+test('手里的魔法棒：点食物直接升级', function () {
+  var s = game(4), res;
+  put(s, 0, 'seed'); put(s, 7, 'feast');
+  s.hand = 'wand';
+  res = S.tap(s, 0);
+  assert.ok(res.ok);
+  assert.equal(only(res, 'upgrade')[0].wand, -1);
+  assert.equal(s.cells[0].k, 'millet');
+  assert.equal(s.hand, null);
+  assert.equal(moves(res).length, 1);
+  s.hand = 'wand';
+  assert.equal(S.useHand(s, 7).reason, 'notupgrade');
+  s.hand = 'tissue';
+  assert.equal(S.useHand(s, 7).reason, 'notpoop');
+});
+
+test('棋盘上有清洁工具时，点便便会自动拿来用', function () {
+  var s = game(5), res;
+  put(s, 0, 'poop'); put(s, 17, 'poop');
+  put(s, 6, 'mop');
+  assert.equal(S.tap(s, 0).reason, 'notissue');
+  put(s, 3, 'mop');
+  res = S.tap(s, 0);
+  assert.ok(res.ok);
+  assert.equal(only(res, 'wipe')[0].cleaner, 3);
+  assert.deepEqual(only(res, 'wipe')[0].poops, [0]);
+  assert.equal(s.cells[3], null);
+  put(s, 20, 'robot');
+  res = S.tap(s, 17);
+  assert.ok(res.ok);
+  assert.equal(only(res, 'wipe')[0].cleaner, 20);
+  assert.equal(S.poops(s).length, 0);
+});
+
+test('悬停提示和可点目标', function () {
+  var s = game(6);
+  put(s, 0, 'poop'); put(s, 1, 'tissue'); put(s, 2, 'seed'); put(s, 3, 'mop'); put(s, 4, 'cap'); put(s, 5, 'gift'); put(s, 7, 'wand');
+  put(s, 6, 'poop'); put(s, 10, 'poop');
+  assert.equal(S.hint(s, s.bird), '点击芝麻出下一题');
+  assert.match(S.hint(s, 0), /纸巾/);
+  assert.match(S.hint(s, 2), /吃掉/);
+  assert.match(S.hint(s, 4), /戴上/);
+  assert.match(S.hint(s, 5), /打开/);
+  assert.match(S.hint(s, 7), /魔法棒/);
+  assert.match(S.hint(s, 3), /一行一列/);
+  assert.ok(S.targets(s).can.indexOf(0) >= 0);
+  assert.equal(S.targets(s).can.indexOf(2) < 0, true);
+  s.hand = 'wand';
+  assert.ok(S.targets(s).can.indexOf(2) >= 0);
+  assert.match(S.hint(s, 2), /魔法棒/);
+  s.hand = null;
+  assert.deepEqual(S.area(s, 1), [0, 6, 10]);
+  assert.deepEqual(S.area(s, 6), [6]);
+  assert.equal(S.area(s, 3).length, 9);
+  assert.deepEqual(S.area(s, 12), []);
+});
+
+test('错题本：错过且还没连对两次的词', function () {
+  var saved = { 'w:owl': { seen: 4, ok: 1, streak: 0 }, 'w:fog': { seen: 2, ok: 1, streak: 2 }, 'w:shark': { seen: 5, ok: 5, streak: 5 }, 's:0': { seen: 2, ok: 0, streak: 1 } };
+  assert.deepEqual(S.wrongKeys(saved), ['w:owl', 's:0']);
+  assert.deepEqual(S.wrongKeys({}), []);
+});
+
+test('补习模式：只出错题，连对两次算补完', function () {
+  var saved = { 'w:owl': { seen: 2, ok: 0, streak: 0 }, 'w:fog': { seen: 3, ok: 1, streak: 1 }, 's:0': { seen: 2, ok: 0, streak: 0 } };
+  var s = game(7, { review: true }, saved), q, i, keys = {};
+  for (i = 0; i < 100; i++) {
+    q = S.nextQuestion(s);
+    if (!q) break;
+    keys[q.key] = (keys[q.key] || 0) + 1;
+    assert.ok(saved[q.key], '只出错的题: ' + q.key);
+    assert.equal(q.review, true);
+    S.answer(s, q, true);
+    autoPlay(s);
+  }
+  assert.deepEqual(Object.keys(keys).sort(), ['s:0', 'w:fog', 'w:owl']);
+  assert.equal(i, 5);
+  assert.equal(s.status, 'won');
+  assert.equal(s.wonBy, 'review');
+  assert.ok(s.growth >= S.CONFIG.start, '补习模式不扣饥饿值');
+  assert.equal(S.review(s).length, 3);
+  assert.equal(game(8).review, false);
 });
